@@ -202,7 +202,7 @@ Skills
 | Name                              | Type      | Status       | Proposed action                                       |
 |-----------------------------------|-----------|--------------|-------------------------------------------------------|
 | check-agent-os                    | skill     | Current      |                                                       |
-| onboard-existing-project          | skill     | Outdated     | Update → overwrite with canonical SKILL.md            |
+| onboard-existing-project          | skill     | Retired      | Remove if present — folded into install-agent-scaffold |
 | update-agent-os                   | skill     | New          | Install → ~/.claude/skills/update-agent-os/           |
 | old-skill                         | skill     | Local-only   | (no action — not in canonical)                        |
 
@@ -210,7 +210,6 @@ Agents
 | Name                              | Type      | Status       | Proposed action                                       |
 |-----------------------------------|-----------|--------------|-------------------------------------------------------|
 | backend                           | agent     | Current      |                                                       |
-| technical-architect               | agent     | New          | Install → ~/.claude/agents/technical-architect.md     |
 
 Hooks
 | Name                              | Type      | Status       | Proposed action                                       |

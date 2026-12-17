@@ -1,12 +1,12 @@
 ---
 name: setup-connector
-description: Reads a connector config file from docs/context/connectors/<name>.md, validates it is filled in, writes MCP server entries to ~/.claude/settings.json, and updates connectors.md status.
+description: Reads a connector config file from docs/context/connectors/<name>.md, validates it is filled in, registers MCP server entries in ~/.claude.json, and updates connectors.md status.
 whenToUse: When the user runs /setup-connector <name> to apply a connector config.
 ---
 
 # Setup Connector
 
-Reads a filled-in connector config file and wires it up in `~/.claude/settings.json`.
+Reads a filled-in connector config file and registers its MCP servers in `~/.claude.json`.
 
 ## Trigger
 
@@ -62,7 +62,7 @@ Ready to configure <name>:
 Services:
   [list each service]
 
-This will add [N] MCP server entries to ~/.claude/settings.json.
+This will register [N] MCP server entries in ~/.claude.json.
 Existing entries for these servers will be replaced.
 
 Proceed? (yes / no)
@@ -72,9 +72,9 @@ Wait for confirmation. If no, stop.
 
 ---
 
-## Step 5 — Write settings.json entries
+## Step 5 — Resolve MCP server entries
 
-Read `~/.claude/settings.json`. For each service in the parsed list, add or replace the entry in `mcpServers`.
+For each service in the parsed list, resolve its server name and URL from the map below. These entries are registered via the CLI in Step 6, which writes them to `~/.claude.json`. MCP servers are **never** read from `settings.json`, so nothing is written there.
 
 ### Google Workspace service map
 
@@ -102,15 +102,13 @@ Each entry format:
 }
 ```
 
-The `CLIENT_SECRET` is not stored in `settings.json`. It is passed via the CLI in Step 6.
-
-Write the updated `settings.json` — preserve all existing keys outside `mcpServers`.
+The `CLIENT_SECRET` is not stored in the entry JSON. It is passed via the CLI in Step 6.
 
 ---
 
 ## Step 5b — Add SessionStart cache-clear hook (Google Workspace only)
 
-If any Google Workspace service was added in Step 5, ensure the following hook is present in `~/.claude/settings.json` under `hooks.SessionStart`.
+If any Google Workspace service is being configured, ensure the following hook is present in `~/.claude/settings.json` under `hooks.SessionStart`.
 
 Check whether a hook command containing `mcp-needs-auth-cache.json` already exists in the `SessionStart` array. If it does, skip silently.
 
@@ -190,5 +188,5 @@ Re-authentication is required each session (the session-start hook clears auth c
 Verify with: `claude mcp list`
 
 Config file: docs/context/connectors/<name>.md
-Settings:    ~/.claude/settings.json
+MCP registration: ~/.claude.json
 ```

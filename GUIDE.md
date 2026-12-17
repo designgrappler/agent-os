@@ -27,7 +27,7 @@ The install skill runs in two steps:
 1. A setup form (`AgentOS-Setup.md`) is created at your project root. Fill in your project name, team members, and tech stack or toolset. The form also includes a connectors table — declare any external tools (Google Workspace, Figma, etc.) you want available at install time.
 2. Run the install command again. The skill reads your form and generates all project files: agent definitions in `.claude/agents/`, context files in `docs/context/` (`product.md`, `plan.md`, `tracks.md`), and a `CLAUDE.md` that connects everything.
 
-**Existing project?** Use the onboard path: `"Onboard Agent OS on this existing project: https://github.com/designgrappler/agent-os"` — it reads what you already have and will not overwrite files without your approval.
+**Existing project?** Use the onboard path: `"Onboard Agent OS on this existing project: https://github.com/designgrappler/agent-os"` — run `/install-agent-scaffold` (auto-detects existing-project path) and it will not overwrite files without your approval.
 
 Once installed, start by stating your goal. The orchestrator handles the rest.
 
@@ -37,7 +37,7 @@ If you have already installed Agent OS on another project, the global layer — 
 
 To set up an additional project:
 - **New project (no code yet):** run `/install-agent-scaffold` in the new project directory.
-- **Existing project (code already in it):** run `/onboard-existing-project` — it reads what you have and generates context files without overwriting anything.
+- **Existing project (code already in it):** run `/install-agent-scaffold` (auto-detects existing-project path) — it reads what you have and generates context files without overwriting anything.
 
 Both commands wire up the per-project layer (`CLAUDE.md`, `docs/context/`, `.claude/settings.json`) without touching your global installation.
 
@@ -124,7 +124,7 @@ Agent OS installs cleanly into folders with no git repository. Skills run, agent
 
 - **Sprint workflow** (`/start-sprint`, `/close-sprint`) — requires git for version tracking
 - **Worktree isolation** — agent frontmatter `isolation: worktree` skips to inline execution and prints a one-line notice when no git repo is present; no error, no crash
-The install skills (`/install-agent-scaffold` and `/onboard-existing-project`) detect the missing repo automatically and generate a lighter `CLAUDE.md` that omits sprint and worktree references. All `.claude/` files produced are valid and remain valid after you add git.
+The install skill (`/install-agent-scaffold`) detects the missing repo automatically and generates a lighter `CLAUDE.md` that omits sprint and worktree references. All `.claude/` files produced are valid and remain valid after you add git.
 
 #### Activating the full feature set after the fact
 
@@ -134,7 +134,7 @@ Running `git init` in an existing Agent OS folder is all that is required:
 git init
 ```
 
-On the next session start, Agent OS detects the repo and the full feature set becomes available — sprint workflow and worktree isolation. No reinstall or reconfiguration is needed. All `.claude/` files stay valid; the only difference is that `CLAUDE.md` will not yet include the `## Worktree Protocol` section. You can add it manually, or run `/onboard-existing-project` to have the skill add the missing sections automatically.
+On the next session start, Agent OS detects the repo and the full feature set becomes available — sprint workflow and worktree isolation. No reinstall or reconfiguration is needed. All `.claude/` files stay valid; the only difference is that `CLAUDE.md` will not yet include the `## Worktree Protocol` section. You can add it manually, or run `/install-agent-scaffold` to have the skill add the missing sections automatically.
 
 ---
 
@@ -155,7 +155,7 @@ Get Agent OS running on a new or existing project, and scaffold new agents.
 | Skill | Description |
 |---|---|
 | `install-agent-scaffold` | Full one-pass setup for new projects |
-| `onboard-existing-project` | Reads your existing project; generates context files without overwriting |
+| `install-agent-scaffold` (existing-project mode) | Reads your existing project; generates context files without overwriting |
 | `create-agent` | Scaffold a new agent file interactively |
 
 ### Workflow management

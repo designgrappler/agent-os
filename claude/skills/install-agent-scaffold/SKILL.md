@@ -642,6 +642,34 @@ For every line containing `FAIL`, surface the specific check that failed. Do not
 
 ---
 
+## Step 7 — Register project
+
+**7a — Write registry entry**
+
+Append this project to `~/.claude/agent-os-projects.json`:
+- If the file does not exist: create it as `{"projects": [<entry>]}`
+- If it exists: load it, check if an entry with this `path` already exists (dedup); if not, append the entry and write back
+- Entry: `{"path": "<absolute-project-path>", "name": "<project-name>", "installedVersion": "<version>", "installDate": "<YYYY-MM-DD>", "mode": "new"}`
+  - `<absolute-project-path>`: the project directory (from Step 1 or the current working directory)
+  - `<project-name>`: the project name (from agent-setup.yml `name:` field, or directory basename)
+  - `<version>`: from `skills-manifest.json` `release-version` field
+  - `<installDate>`: today's date in YYYY-MM-DD format
+- Use `python3 -I` for the JSON read/write
+
+**7b — Install global SessionStart hook (idempotent)**
+
+This runs once per machine, not once per project. Steps:
+1. `mkdir -p ~/.claude/hooks`
+2. Copy `claude/hooks/remind-install-agent-os.sh` to `~/.claude/hooks/remind-install-agent-os.sh` (always overwrite to keep up to date)
+3. Register in `~/.claude/settings.json`:
+   - Load `~/.claude/settings.json` (or `{}` if absent)
+   - Find or create `hooks.SessionStart` array
+   - **IMPORTANT schema**: SessionStart is an array of matcher-group objects, each shaped `{"hooks": [...commands...]}`. Idempotency: scan every group's `hooks` array for a command containing `remind-install-agent-os.sh`. If found → skip registration.
+   - If not found → append a new group: `{"hooks": [{"type": "command", "command": "$HOME/.claude/hooks/remind-install-agent-os.sh", "timeout": 5}]}`
+   - Write back
+
+---
+
 ---
 
 # Existing Project Path
@@ -941,6 +969,34 @@ Append `.worktrees/` and `.claude/settings.local.json` if not already present.
 
 **Activate skills:** Close and reopen your IDE window — installed skills load on session start.
 ```
+
+---
+
+## EP Phase 6 — Register project
+
+**7a — Write registry entry**
+
+Append this project to `~/.claude/agent-os-projects.json`:
+- If the file does not exist: create it as `{"projects": [<entry>]}`
+- If it exists: load it, check if an entry with this `path` already exists (dedup); if not, append the entry and write back
+- Entry: `{"path": "<absolute-project-path>", "name": "<project-name>", "installedVersion": "<version>", "installDate": "<YYYY-MM-DD>", "mode": "existing"}`
+  - `<absolute-project-path>`: the project directory (from Step 1 or the current working directory)
+  - `<project-name>`: the project name (from agent-setup.yml `name:` field, or directory basename)
+  - `<version>`: from `skills-manifest.json` `release-version` field
+  - `<installDate>`: today's date in YYYY-MM-DD format
+- Use `python3 -I` for the JSON read/write
+
+**7b — Install global SessionStart hook (idempotent)**
+
+This runs once per machine, not once per project. Steps:
+1. `mkdir -p ~/.claude/hooks`
+2. Copy `claude/hooks/remind-install-agent-os.sh` to `~/.claude/hooks/remind-install-agent-os.sh` (always overwrite to keep up to date)
+3. Register in `~/.claude/settings.json`:
+   - Load `~/.claude/settings.json` (or `{}` if absent)
+   - Find or create `hooks.SessionStart` array
+   - **IMPORTANT schema**: SessionStart is an array of matcher-group objects, each shaped `{"hooks": [...commands...]}`. Idempotency: scan every group's `hooks` array for a command containing `remind-install-agent-os.sh`. If found → skip registration.
+   - If not found → append a new group: `{"hooks": [{"type": "command", "command": "$HOME/.claude/hooks/remind-install-agent-os.sh", "timeout": 5}]}`
+   - Write back
 
 ---
 

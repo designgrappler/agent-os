@@ -16,7 +16,7 @@ This file will be deleted automatically when setup is complete.
 
 Edit the table below to define which roles you need for your project. Specify an agent name, their role, and key responsibilities. Ask your primary agent if you have questions.
 
-Agents can be invoked by typing their name via `@[architect-name]`, `@[qa-name]`, etc. Agent profiles are located in `.claude/agents/` and can be edited at any time.
+Agents can be invoked by typing their name via `@[lead-name]`, `@[qa-name]`, etc. Agent profiles are located in `.claude/agents/` and can be edited at any time.
 
 | Agent Name | Role | Scope and Responsibilities |
 |---|---|---|

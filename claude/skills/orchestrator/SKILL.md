@@ -143,7 +143,7 @@ When the user signals that a task has grown into an ongoing project — via phra
 4. Archive `task.md`: set `Status: done`, move to `docs/archive/tasks/YYYY-MM-DD-[slug].md` (create `docs/archive/tasks/` if absent).
 5. Confirm: "Project context created — [name]. product.md is now the persistent context. You can fill in 'Who it's for' when ready."
 
-**This path does not replace `/onboard-existing-project`.** That skill handles full project scaffolding. This is a lightweight shortcut for the specific case where `task.md` exists and the user wants to graduate it to a project.
+**This path does not replace `/install-agent-scaffold`.** That skill handles full project scaffolding. This is a lightweight shortcut for the specific case where `task.md` exists and the user wants to graduate it to a project.
 
 **Do not auto-detect promotion.** The signal must come from the user — do not infer promotion from session count or task length.
 

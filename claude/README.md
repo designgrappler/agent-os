@@ -27,20 +27,32 @@ The key difference: Claude Code's `.claude/agents/` system spawns agents as subp
 claude/
 ├── README.md                     ← This file
 ├── agents/
-│   ├── architect.md              ← Lead Architect template (zero-code, Opus)
-│   ├── specialist.md             ← Generic Specialist template (rename for each domain)
-│   ├── qa.md                     ← QA template (read-only, binary gate)
-│   └── critic.md                 ← Critic template (adversarial review, ideas and plans)
+│   ├── android.md
+│   ├── backend.md
+│   ├── critic.md
+│   ├── database.md
+│   ├── designer.md
+│   ├── frontend.md
+│   ├── ios.md
+│   ├── marketing.md
+│   ├── mobile.md
+│   ├── ops.md
+│   ├── pm.md
+│   ├── qa.md
+│   ├── strategist.md
+│   ├── technical.md
+│   ├── user-researcher.md
+│   └── writer.md
 ├── skills/
 │   ├── install-agent-scaffold/
 │   │   └── SKILL.md              ← Bootstraps a full Claude Code project from scratch
 │   ├── start-sprint/
 │   │   └── SKILL.md              ← Opens a new sprint (auto-triggers on planning prompts)
-│   ├── report-track-status/
+│   ├── track-status/
 │   │   └── SKILL.md              ← Status report (auto-triggers on catch-up prompts)
 │   ├── minify-context/
 │   │   └── SKILL.md              ← Compresses verbose active context files
-│   └── [other skills: check-agent-os, update-agent-os, onboard-existing-project, ...]
+│   └── [other skills: check-agent-os, update-agent-os, ...]
 └── templates/
     └── CLAUDE.md                 ← Fill-in-the-blanks orchestrator config (includes auto-trigger rules)
 ```
@@ -55,8 +67,8 @@ Copy `skills/install-agent-scaffold/SKILL.md` to `.claude/skills/install-agent-s
 **Option B — Manual:**
 1. Copy `templates/CLAUDE.md` → `CLAUDE.md` at your project root. Fill in placeholders.
 2. Create `docs/context/plan.md`, `docs/context/tracks.md`, `docs/context/product.md`, `docs/backlog.md`.
-4. Copy `agents/architect.md`, `agents/specialist.md`, `agents/qa.md` → `.claude/agents/`. Rename and customize each.
-5. Create `.claude/settings.json` with a pre-push build hook.
+3. Run `/install-agent-scaffold` to set up agents automatically.
+4. Create `.claude/settings.json` with a pre-push build hook.
 
 ---
 

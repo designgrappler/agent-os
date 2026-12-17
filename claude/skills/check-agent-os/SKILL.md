@@ -109,7 +109,7 @@ Reply "sweep" to run, or continue to skip.
 1. Confirm `claude/skills/orchestrator/SKILL.md` exists in the project.
 2. **Pass:** the file exists and is non-empty.
 3. **Fail rows:** if absent or empty. Remediation hint:
-   > Run `/onboard-existing-project` or `/install-agent-scaffold` to install the orchestrator skill.
+   > Run `/install-agent-scaffold` to install the orchestrator skill.
 
 ---
 
