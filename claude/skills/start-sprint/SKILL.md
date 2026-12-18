@@ -231,6 +231,28 @@ Run the existing post-dispatch reconciliation on `T<N>.1` when it returns; only 
   > "Track T<N> (Owner: <role>) failed to fill after 3 dispatch attempts. Manual intervention required before proceeding."
 - Do not advance to Step 1e until reconciliation passes for every track in the Tracks table.
 
+### Step 1d.1 — Critic whole-plan cross-track pass
+
+**Trigger:** runs once, immediately after reconciliation passes (all stubs FILLED). This step runs before Step 1e regardless of track count.
+
+Dispatch the `critic` agent with the full contents of `docs/temp-sprint<N>-plan.md`. The critic's scope is cross-track consistency only — not stub content quality. Specifically, it checks:
+
+- Dependency/sequencing mismatches: a track listed as a reader of another track that is not gated on it in Sequencing
+- Duplicate file paths: the same file declared as a Key file in two or more tracks without an explicit ownership note
+- Contradictory scope assumptions: two tracks claiming authority over the same resource or making incompatible assumptions about shared state
+- Section-count mismatches between the Tracks table and the number of `## T<N>` stub sections present
+
+Critic verdicts map to these outcomes:
+
+- **APPROVED** — no cross-track conflicts found. Proceed to Step 1e silently.
+- **CHALLENGED** — potential conflicts worth Tim's attention but not execution-blocking. Append the critic's findings as a `> **Critic findings:**` blockquote at the end of the plan doc (before the final section), then proceed to Step 1e. Tim sees the findings alongside the full plan.
+- **BLOCKED** — fundamental conflict that would cause execution failure. Surface to Tim immediately as a hard stop before Step 1e:
+  > "Critic gate: cross-track conflicts require resolution before Tim review. See findings below."
+  > [paste BLOCKED findings inline]
+  Resolve the conflict (re-dispatch affected domain agents if stub content must change, or update the orchestrator top section if Sequencing or the Tracks table must change), then re-run Steps 1d.1 and 1e from scratch.
+
+The critic does not fill stubs, edit the plan doc directly, or block on content quality within a single track's section — those are Tim's judgment at Step 1e.
+
 ### Step 1e — Tim review gate (hard stop)
 
 **Pre-gate STUB check:** Before surfacing the plan doc to Tim, read `docs/temp-sprint<N>-plan.md` and confirm every `## T<N>` section shows `**Status:** FILLED`. If any section still shows `**Status:** STUB`, do not surface to Tim — treat it as a dispatch failure:

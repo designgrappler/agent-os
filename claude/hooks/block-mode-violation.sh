@@ -13,6 +13,23 @@
 #     block via exit code 2 with a remediation message on stderr.
 #   - Otherwise, allow (exit 0).
 #
+# Worktree exemption (dual-condition):
+#   - Execution agents dispatched with `isolation: worktree` run in a checkout
+#     under <repo>/.claude/worktrees/, but CLAUDE_PROJECT_DIR still points at
+#     the main checkout, so this hook would read the main checkout's OPEN
+#     tracks and block the very Edit/Write the agent was dispatched to do.
+#   - The call is allowed (exit 0) only when BOTH are true:
+#       1. the hook-input `cwd` (fallback: $PWD) contains the path segment
+#          `/.claude/worktrees/` -- the call originates in a worktree, and
+#       2. `agent_id` is present in the hook input JSON -- the call comes from
+#          a dispatched subagent, not the main thread.
+#   - Both are required. The agent_id check closes the loophole where the main
+#     thread cd's into a worktree to dodge the guard. Subagents that are NOT in
+#     a worktree (agent_id present, cwd elsewhere) remain blocked by design.
+#   - The segment match is exact: `.claude/worktrees-foo/` does not match.
+#   - Security note: the independent block-orchestrator-execution.sh
+#     (protected-path guard, also agent_id-based) still applies to the same call.
+#
 # Coexistence:
 #   - Runs alongside .claude/hooks/block-orchestrator-execution.sh under
 #     the same PreToolUse matcher block (matcher: Edit|Write). Both fire
@@ -38,6 +55,20 @@ TOOL_NAME="$(printf '%s' "$INPUT" | jq -r '.tool_name // empty')"
 if [ "$TOOL_NAME" != "Edit" ] && [ "$TOOL_NAME" != "Write" ]; then
   exit 0
 fi
+
+# Worktree exemption: allow dispatched subagents operating inside an isolated
+# worktree. Both conditions are required (see header). The hook-input `cwd`
+# is the documented contract and is primary; $PWD is only a fallback.
+HOOK_CWD="$(printf '%s' "$INPUT" | jq -r '.cwd // empty')"
+HOOK_CWD="${HOOK_CWD:-$PWD}"
+HOOK_AGENT_ID="$(printf '%s' "$INPUT" | jq -r '.agent_id // empty')"
+case "$HOOK_CWD" in
+  */.claude/worktrees/*)
+    if [ -n "$HOOK_AGENT_ID" ]; then
+      exit 0
+    fi
+    ;;
+esac
 
 # Resolve tracks.md path. CLAUDE_PROJECT_DIR is provided by the Claude
 # Code runtime to hooks; fall back to the current working directory if

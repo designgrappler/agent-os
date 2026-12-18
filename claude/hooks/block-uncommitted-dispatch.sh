@@ -45,8 +45,8 @@ fi
 # git diff --quiet exits 0 if no unstaged tracked-file changes.
 # git diff --cached --quiet exits 0 if no staged tracked-file changes.
 # Untracked files are NOT checked; only tracked-file state matters.
-if git -C "${CLAUDE_PROJECT_DIR}" diff --quiet 2>/dev/null && \
-   git -C "${CLAUDE_PROJECT_DIR}" diff --cached --quiet 2>/dev/null; then
+if git -C "${CLAUDE_PROJECT_DIR:-$PWD}" diff --quiet 2>/dev/null && \
+   git -C "${CLAUDE_PROJECT_DIR:-$PWD}" diff --cached --quiet 2>/dev/null; then
   # Working tree is clean (tracked files only) — allow dispatch.
   exit 0
 fi

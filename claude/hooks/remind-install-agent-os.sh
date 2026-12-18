@@ -5,6 +5,11 @@
 # which can yield a spurious "not registered" notice; harmless (notice only).
 REGISTRY="$HOME/.claude/agent-os-projects.json"
 
+# Opt-out: distribution repos carry a .agentosignore marker — stay silent.
+if [ -f "$CLAUDE_PROJECT_DIR/.agentosignore" ]; then
+  exit 0
+fi
+
 if [ ! -f "$CLAUDE_PROJECT_DIR/CLAUDE.md" ]; then
   echo "Agent OS notice: CLAUDE.md not found in this project — run /install-agent-scaffold to set up Agent OS."
   exit 0

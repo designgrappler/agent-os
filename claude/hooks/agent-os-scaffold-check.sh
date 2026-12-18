@@ -8,6 +8,11 @@ if [ ! -d "$HOME/.claude/agents" ] || [ -z "$(ls -A "$HOME/.claude/agents" 2>/de
   exit 0
 fi
 
+# Guard 1b: skip if project is marked as a distribution repo (.agentosignore opt-out)
+if [ -f "$(pwd)/.agentosignore" ]; then
+  exit 0
+fi
+
 # Guard 2: skip if project already scaffolded
 if [ -f "CLAUDE.md" ]; then
   exit 0
@@ -27,5 +32,5 @@ fi
 # Write marker before emitting — prevents double-fire if hook is interrupted
 touch "$MARKER_FILE"
 
-printf '{"systemMessage": "Agent OS is installed globally but this project has no local scaffold. Run /install-agent-scaffold (new project) or /onboard-existing-project (existing project) to enable sprints, backlog, agent routing, and orchestration for this project."}\n'
+printf '{"systemMessage": "Agent OS is installed globally but this project has no local scaffold. Run /install-agent-scaffold to enable sprints, backlog, agent routing, and orchestration for this project."}\n'
 exit 0

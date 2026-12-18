@@ -63,6 +63,17 @@ Stop. Do not proceed until the user either opens a project folder or confirms a 
 
 If cwd is NOT on the blocklist, proceed.
 
+**Dist-repo gate (runs after the working-directory check, before git detection and routing).** A distribution repo is one cloned or installed by end users rather than developed with Agent OS. It is designated by an explicit `.agentosignore` marker file at the repo root. Check:
+
+```bash
+[ -f "$PROJECT_ROOT/.agentosignore" ] && echo "DIST_REPO"
+```
+
+If output contains `DIST_REPO` → stop with this message and do nothing else:
+> This repo is marked as a distribution repo (`.agentosignore`). Agent OS scaffolding was not installed. Delete `.agentosignore` and re-run to override.
+
+Write no files. Do not create `CLAUDE.md`, `AgentOS-Setup.md`, `agent-setup.yml` or `docs/context/`. Do not write an entry to `~/.claude/agent-os-projects.json` (Step 7a and Existing Project Path Phase 6 are never reached). This gate covers both the New Project Path and the Existing Project Path, because both are reached only through Step 1, and it also covers the mid-flight `agent-setup.yml` re-entry. Do not add content-based heuristics for detecting dist repos; the marker file is the only signal.
+
 **Git detection (always run first).** Check whether the current folder is inside a git repository:
 
 ```bash
@@ -95,8 +106,10 @@ Run these checks in order — stop at the first match:
   ls package.json pyproject.toml Cargo.toml 2>/dev/null | head -1
   git log --oneline -1 2>/dev/null
   ```
-  If any command produces output (any signal fires) → **route to the Existing Project Path** section below. The EP Phase 2 Conflict Check remains the overwrite gate.
-  If no signals fire → go to Step 2 (blank new project).
+  If any command produces output (any signal fires) → before routing, ask once: "Is this a distribution repo, one cloned or installed by end users rather than developed with Agent OS? (yes/no)".
+  - **yes** → write `$PROJECT_ROOT/.agentosignore` containing one line: `# Agent OS: this is a distribution repo. Agent OS scaffolding and reminders are disabled here. Delete this file to re-enable.` Then stop with the dist-repo gate message above. Write nothing else; do not register the project.
+  - **no** → **route to the Existing Project Path** section below. The EP Phase 2 Conflict Check remains the overwrite gate.
+  If no signals fire → go to Step 2 (blank new project). Do not ask the designation question for a blank repo.
 - If output contains `SETUP_EXISTS` but not `YML_EXISTS` → go to Step 2b.
 - If output contains both `SETUP_EXISTS` and `YML_EXISTS` → go to Step 3.
 
