@@ -1,9 +1,51 @@
 ---
 name: install-agent-scaffold
 description: Bootstraps a new project with the Agent OS structure, or onboards an existing project into Agent OS. Mode is detected automatically based on whether Agent OS is already present.
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/verify-install.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/resolve-release-version.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/register-project.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/install-session-hook.ts" *) Bash("${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-settings.ts" *) Bash("${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-gitignore.ts" *)
 ---
 # Install Agent Scaffold
 Handles both new-project bootstrapping and existing-project onboarding in a single skill. Mode is detected at Step 1 based on whether `CLAUDE.md` with Agent OS content is present. Each mode path is fully self-contained.
+
+---
+
+## Scripts
+
+| Script | Version | Required major | Owner |
+|---|---|---|---|
+| `verify-install.ts` | 1.0.0 | 1 | this skill |
+| `resolve-release-version.ts` | 1.0.0 | 1 | this skill |
+| `register-project.ts` | 1.0.0 | 1 | this skill |
+| `install-session-hook.ts` | 1.0.0 | 1 | this skill |
+| `patch-settings.ts` | 1.0.0 | 1 | `update-agent-os` |
+| `patch-gitignore.ts` | 1.0.0 | 1 | `update-agent-os` |
+
+**Shared scripts** (owned by `update-agent-os`) are called via the cross-skill path:
+```
+"${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-settings.ts"
+```
+If missing: "Agent OS scripts missing — run `/update-agent-os` first."
+
+**Before first use, check scripts are present:**
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/verify-install.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+```
+For each script, run `--version` and verify the major matches the required major in the table above. On mismatch: "Script version mismatch — run `/update-agent-os`."
+
+---
+
+## Coupled-file contract
+
+`install-agent-scaffold` (both modes) and `update-agent-os` (update path) govern the same distributed system from two directions. They are a **coupled pair**:
+
+- Any change that adds, removes, or renames a **canonical** field in the `.claude/settings.json` template (section 4g above), or adds/removes a scaffold-generated canonical file, MUST be reflected in `update-agent-os/SKILL.md` so the install and update paths stay in sync — and vice versa.
+- **Scripts distribution tier**: `update-agent-os` installs the `scripts` manifest tier; `install-agent-scaffold` verifies it via `verify-install.ts --preflight`. Any script added, removed, or renamed in `skills-manifest.json "scripts"` must be reflected in both skills.
+- **Shared scripts ownership**: `update-agent-os` owns `patch-settings.ts` and `patch-gitignore.ts`. This skill calls them via the cross-skill path (`${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/`). If the G6 permission gap is confirmed, both skills carry byte-identical copies under a parity test.
+- **Protected-path guard**: the `assertNotProtected` list in every script mirrors `CLAUDE.md §Hooks`. Any change to the protected-path list requires the same change in every script.
+- **Hash manifest files** (`~/.claude/agent-os-manifest.json` for global skills/agents; `.claude/agent-os-manifest.json` for project hooks) are written exclusively by `update-agent-os` Phase 5. This scaffold does not write to the manifest directly — global skills and agents are installed by `/update-agent-os`, which records the base hash at that time. This note satisfies the coupled-file contract acknowledgement that both files reference the manifest write targets.
+- **QA directive:** when either `install-agent-scaffold/SKILL.md` or `update-agent-os/SKILL.md` is in a track's scope, the reviewer must open the coupled file and confirm it needs no matching change. Changing one without a recorded decision on the other is a review failure.
+
+---
 
 ## Mode Detection
 
@@ -73,6 +115,17 @@ If output contains `DIST_REPO` → stop with this message and do nothing else:
 > This repo is marked as a distribution repo (`.agentosignore`). Agent OS scaffolding was not installed. Delete `.agentosignore` and re-run to override.
 
 Write no files. Do not create `CLAUDE.md`, `AgentOS-Setup.md`, `agent-setup.yml` or `docs/context/`. Do not write an entry to `~/.claude/agent-os-projects.json` (Step 7a and Existing Project Path Phase 6 are never reached). This gate covers both the New Project Path and the Existing Project Path, because both are reached only through Step 1, and it also covers the mid-flight `agent-setup.yml` re-entry. Do not add content-based heuristics for detecting dist repos; the marker file is the only signal.
+
+**Bun gate (runs after the dist-repo gate, before git detection and routing).** Check that `bun` is installed:
+
+```bash
+command -v bun >/dev/null 2>&1 && bun --version || echo "BUN_MISSING"
+```
+
+If output contains `BUN_MISSING`:
+> Agent OS requires `bun` (https://bun.sh). Install with `curl -fsSL https://bun.sh/install | bash` or `brew install oven-sh/bun/bun`, then re-run `/install-agent-scaffold`. No files were written.
+
+Stop. Write no files. This gate cannot itself be a bun script.
 
 **Git detection (always run first).** Check whether the current folder is inside a git repository:
 
@@ -490,15 +543,18 @@ Always write (new project has no prior backlog):
 
 ### 4f. `skills-manifest.json`
 
-Create `skills-manifest.json` at the project root pointing to the canonical registry. Determine `RELEASE_VERSION` at run time using the following fallback chain:
+Create `skills-manifest.json` at the project root pointing to the canonical registry. Determine `RELEASE_VERSION` using `resolve-release-version.ts`:
 
-1. **Registry (primary):** fetch `https://raw.githubusercontent.com/designgrappler/agent-os/main/skills-manifest.json` and read the `release-version` field. If the fetch succeeds and the field is present, set `RELEASE_VERSION` to that value.
-2. **Local cache (fallback):** if the fetch fails or returns a non-200 response, read `~/.claude/skills-manifest.json` and use its `release-version` field. If present, set `RELEASE_VERSION` to that value.
-3. **Unknown (offline fallback):** if both sources are unavailable or lack the field, set `RELEASE_VERSION` to `"unknown"`.
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/resolve-release-version.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/resolve-release-version.ts" \
+  --project-root "$PROJECT_ROOT"
+```
 
-The install must not hard-fail when offline — `"unknown"` is an acceptable stamp.
+Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop. On success, `result.releaseVersion` is `RELEASE_VERSION` and `result.source` is the resolution path (registry / local-cache / offline-fallback).
 
-Write the file with the resolved value:
+If `skills-manifest.json` does not yet exist at `$PROJECT_ROOT`, create it now:
 
 ```json
 {
@@ -507,64 +563,51 @@ Write the file with the resolved value:
 }
 ```
 
+The script writes `release-version` into the existing manifest if it already exists; it never creates the file on its own. When creating for the first time, Write the file with the structure above using RELEASE_VERSION from the script result.
+
 ---
 
 ### 4g. `.claude/settings.json`
 
-Run `[ -f .claude/settings.json ] && echo "EXISTS"`. If output is `EXISTS`, merge the canonical fields below into the existing file — do not remove existing entries. Otherwise create:
+Delegate to `patch-settings.ts` (owned by `update-agent-os`) via the cross-skill path:
 
-```json
-{
-  "worktree": {
-    "baseRef": "head"
-  },
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "echo 'Session ended. Reminder: archive completed tracks, verify plan.md is current, confirm no uncommitted changes.'"
-          }
-        ]
-      }
-    ]
-  },
-  "permissions": {
-    "defaultMode": "default",
-    "allow": [
-      "Bash(git status)",
-      "Bash(git diff *)",
-      "Bash(git log *)",
-      "Bash(git branch *)",
-      "Bash(find *)",
-      "Bash(grep *)"
-    ]
-  }
-}
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-settings.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-settings.ts" \
+  --target project \
+  --project-root "$PROJECT_ROOT" \
+  --create-if-absent
 ```
+
+Pass `--no-worktree` when `GIT_PRESENT=false` to omit the `worktree.baseRef` field. Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop.
+
+The canonical tier written by this script:
+- **`worktree.baseRef`**: `"head"` (omitted when `--no-worktree` is passed)
+- **Standard `Stop` hook**: the hygiene-reminder hook block
+- **`permissions` template** (only on `--create-if-absent` when no file exists)
 
 **Settings.json tiers (canonical vs project-specific).** The `.claude/settings.json` this step writes contains two tiers of fields:
 
-- **Canonical tier** — part of the distributed Agent OS system, identical across installs: `worktree.baseRef` and the standard `Stop` hook (both written above). `operatingMode`, when present, is canonical but is managed by `/streamline-approvals`, not by this scaffold.
+- **Canonical tier** — part of the distributed Agent OS system, identical across installs: `worktree.baseRef` and the standard `Stop` hook (both written by the script). `operatingMode`, when present, is canonical but is managed by `/streamline-approvals`, not by this scaffold.
 - **Project-specific tier** — owned by the user, never overwritten by any Agent OS skill: `permissions` (allow/deny lists), user-added custom hooks, and any `mcpServers` entries.
 
-This scaffold supplies the canonical tier once, at install. `/update-agent-os` patches a **canonical** field into an existing `.claude/settings.json` only when that field is **absent** (e.g. `worktree.baseRef` or the standard `Stop` hook is missing) — it never overwrites a canonical field that is already present, and it never touches a project-specific field. The project-specific tier is always the user's to own.
+This scaffold supplies the canonical tier once, at install. `/update-agent-os` patches a **canonical** field into an existing `.claude/settings.json` only when that field is **absent** — it never overwrites a canonical field that is already present, and it never touches a project-specific field. The project-specific tier is always the user's to own.
 
 ---
 
 ### 4h. `.gitignore` additions
 
-Run:
+Delegate to `patch-gitignore.ts` (owned by `update-agent-os`) via the cross-skill path:
+
 ```bash
-grep -q "\.worktrees/" .gitignore 2>/dev/null && echo "HAVE_WORKTREES"
-grep -q "settings\.local\.json" .gitignore 2>/dev/null && echo "HAVE_LOCAL"
+[ -x "${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-gitignore.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-gitignore.ts" \
+  --project-root "$PROJECT_ROOT"
 ```
-Append only the lines whose marker is absent from the output:
-```
-.worktrees/
-.claude/settings.local.json
-```
+
+Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop. The script adds `.worktrees/`, `.claude/settings.local.json`, and `docs/context/connectors.md` if absent. It never creates a `.gitignore` file; if `.gitignore` does not exist and `GIT_PRESENT=false`, skip this step.
 
 ---
 
@@ -611,28 +654,21 @@ After all files are created successfully, delete both `AgentOS-Setup.md` and `ag
 
 ---
 
-## Coupled-file contract
-
-`install-agent-scaffold` (both modes) and `update-agent-os` (update path) govern the same distributed system from two directions. They are a **coupled pair**:
-
-- Any change that adds, removes, or renames a **canonical** field in the `.claude/settings.json` template (section 4g above), or adds/removes a scaffold-generated canonical file, MUST be reflected in `update-agent-os/SKILL.md` so the install and update paths stay in sync — and vice versa.
-- **Hash manifest files** (`~/.claude/agent-os-manifest.json` for global skills/agents; `.claude/agent-os-manifest.json` for project hooks) are written exclusively by `update-agent-os` Phase 5. This scaffold does not write to the manifest directly — global skills and agents are installed by `/update-agent-os`, which records the base hash at that time. This note satisfies the coupled-file contract acknowledgement that both files reference the manifest write targets.
-- **QA directive:** when either `install-agent-scaffold/SKILL.md` or `update-agent-os/SKILL.md` is in a track's scope, the reviewer must open the coupled file and confirm it needs no matching change. Changing one without a recorded decision on the other is a review failure.
-
----
-
 ## Step 5: Verify Installation
 
-Run these exact commands and capture all output:
+Delegate to `verify-install.ts` to run the four checks:
 
 ```bash
-[ -f CLAUDE.md ] && grep -q "## Orchestrator Behavior" CLAUDE.md && echo "CHECK:claude_md:PASS"     || echo "CHECK:claude_md:FAIL"
-[ -s claude/skills/orchestrator/SKILL.md ]                        && echo "CHECK:orchestrator:PASS" || echo "CHECK:orchestrator:FAIL"
-ls ~/.claude/agents/*.md 2>/dev/null | head -1 | grep -q .        && echo "CHECK:agents:PASS"       || echo "CHECK:agents:FAIL"
-[ -f skills-manifest.json ]                                        && echo "CHECK:manifest:PASS"     || echo "CHECK:manifest:FAIL"
+[ -x "${CLAUDE_SKILL_DIR}/scripts/verify-install.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/verify-install.ts" \
+  --project-root "$PROJECT_ROOT" \
+  --home "$HOME"
 ```
 
-For every line containing `FAIL`, surface the specific check that failed. Do not print the Step 6 confirmation until all four lines contain `PASS`.
+The script prints the four `CHECK:` lines byte-identically to the existing format, followed by `AGENTOS_RESULT`. Parse stdout:
+- Lines matching `CHECK:*:PASS` or `CHECK:*:FAIL` are surfaced verbatim.
+- If any FAIL lines appear: surface the specific check that failed. Do not print the Step 6 confirmation until all four lines contain `PASS`.
 
 ---
 
@@ -659,27 +695,35 @@ For every line containing `FAIL`, surface the specific check that failed. Do not
 
 **7a — Write registry entry**
 
-Append this project to `~/.claude/agent-os-projects.json`:
-- If the file does not exist: create it as `{"projects": [<entry>]}`
-- If it exists: load it, check if an entry with this `path` already exists (dedup); if not, append the entry and write back
-- Entry: `{"path": "<absolute-project-path>", "name": "<project-name>", "installedVersion": "<version>", "installDate": "<YYYY-MM-DD>", "mode": "new"}`
-  - `<absolute-project-path>`: the project directory (from Step 1 or the current working directory)
-  - `<project-name>`: the project name (from agent-setup.yml `name:` field, or directory basename)
-  - `<version>`: from `skills-manifest.json` `release-version` field
-  - `<installDate>`: today's date in YYYY-MM-DD format
-- Use `python3 -I` for the JSON read/write
+Delegate to `register-project.ts`:
+
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/register-project.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/register-project.ts" \
+  --home "$HOME" \
+  --project-path "$PROJECT_ROOT" \
+  --project-name "<project-name>" \
+  --installed-version "<version from skills-manifest.json>" \
+  --install-date "$(date +%Y-%m-%d)" \
+  --mode "new"
+```
+
+Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop. If `result.already_present === true`: skip silently (project already registered).
 
 **7b — Install global SessionStart hook (idempotent)**
 
-This runs once per machine, not once per project. Steps:
-1. `mkdir -p ~/.claude/hooks`
-2. Copy `claude/hooks/remind-install-agent-os.sh` to `~/.claude/hooks/remind-install-agent-os.sh` (always overwrite to keep up to date)
-3. Register in `~/.claude/settings.json`:
-   - Load `~/.claude/settings.json` (or `{}` if absent)
-   - Find or create `hooks.SessionStart` array
-   - **IMPORTANT schema**: SessionStart is an array of matcher-group objects, each shaped `{"hooks": [...commands...]}`. Idempotency: scan every group's `hooks` array for a command containing `remind-install-agent-os.sh`. If found → skip registration.
-   - If not found → append a new group: `{"hooks": [{"type": "command", "command": "$HOME/.claude/hooks/remind-install-agent-os.sh", "timeout": 5}]}`
-   - Write back
+Delegate to `install-session-hook.ts`:
+
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/install-session-hook.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/install-session-hook.ts" \
+  --home "$HOME" \
+  --hook-src "${CLAUDE_SKILL_DIR}/../../hooks/remind-install-agent-os.sh"
+```
+
+Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop. If `result.already_present === true`: skip silently.
 
 ---
 
@@ -935,26 +979,45 @@ Apply exactly one of the following branches:
 
 ### EP 4g. `.claude/settings.json`
 
-If already exists: merge — do not remove existing entries.
+Delegate to `patch-settings.ts` (owned by `update-agent-os`) via the cross-skill path:
 
-If does not exist, create with the standard template from the New Project Path Step 4g.
-
-**Canonical field patch (when `GIT_PRESENT=true`):** After merge or create, check whether `worktree.baseRef` is present in the resulting file. If absent, add it:
-```json
-"worktree": {
-  "baseRef": "head"
-}
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-settings.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-settings.ts" \
+  --target project \
+  --project-root "$PROJECT_ROOT" \
+  --create-if-absent
 ```
-This ensures users who ran `git init` after a no-git install get the correct worktree config without needing to run `/update-agent-os`.
+
+Pass `--no-worktree` when `GIT_PRESENT=false`. Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop.
+
+**Canonical field patch (when `GIT_PRESENT=true`):** After merge or create, check whether `worktree.baseRef` is present in the resulting file. If absent, add it — this is handled by the script automatically.
 
 ### EP 4g-b. Connectors symlink
 
 1. Create symlink: `ln -sf ~/.claude/connectors.md docs/context/connectors.md` — skip if already exists.
-2. Add `docs/context/connectors.md` to `.gitignore` if not already present.
+2. Add `docs/context/connectors.md` to `.gitignore` if not already present — delegate to `patch-gitignore.ts`:
+
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-gitignore.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-gitignore.ts" \
+  --project-root "$PROJECT_ROOT"
+```
 
 ### EP 4h. `.gitignore` additions
 
-Append `.worktrees/` and `.claude/settings.local.json` if not already present.
+Delegate to `patch-gitignore.ts` (owned by `update-agent-os`):
+
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-gitignore.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-gitignore.ts" \
+  --project-root "$PROJECT_ROOT"
+```
+
+Parse `AGENTOS_RESULT` from stdout. Skip if `GIT_PRESENT=false`.
 
 ---
 
@@ -989,27 +1052,35 @@ Append `.worktrees/` and `.claude/settings.local.json` if not already present.
 
 **7a — Write registry entry**
 
-Append this project to `~/.claude/agent-os-projects.json`:
-- If the file does not exist: create it as `{"projects": [<entry>]}`
-- If it exists: load it, check if an entry with this `path` already exists (dedup); if not, append the entry and write back
-- Entry: `{"path": "<absolute-project-path>", "name": "<project-name>", "installedVersion": "<version>", "installDate": "<YYYY-MM-DD>", "mode": "existing"}`
-  - `<absolute-project-path>`: the project directory (from Step 1 or the current working directory)
-  - `<project-name>`: the project name (from agent-setup.yml `name:` field, or directory basename)
-  - `<version>`: from `skills-manifest.json` `release-version` field
-  - `<installDate>`: today's date in YYYY-MM-DD format
-- Use `python3 -I` for the JSON read/write
+Delegate to `register-project.ts`:
+
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/register-project.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/register-project.ts" \
+  --home "$HOME" \
+  --project-path "$PROJECT_ROOT" \
+  --project-name "<project-name>" \
+  --installed-version "<version from skills-manifest.json>" \
+  --install-date "$(date +%Y-%m-%d)" \
+  --mode "existing"
+```
+
+Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop. If `result.already_present === true`: skip silently (project already registered).
 
 **7b — Install global SessionStart hook (idempotent)**
 
-This runs once per machine, not once per project. Steps:
-1. `mkdir -p ~/.claude/hooks`
-2. Copy `claude/hooks/remind-install-agent-os.sh` to `~/.claude/hooks/remind-install-agent-os.sh` (always overwrite to keep up to date)
-3. Register in `~/.claude/settings.json`:
-   - Load `~/.claude/settings.json` (or `{}` if absent)
-   - Find or create `hooks.SessionStart` array
-   - **IMPORTANT schema**: SessionStart is an array of matcher-group objects, each shaped `{"hooks": [...commands...]}`. Idempotency: scan every group's `hooks` array for a command containing `remind-install-agent-os.sh`. If found → skip registration.
-   - If not found → append a new group: `{"hooks": [{"type": "command", "command": "$HOME/.claude/hooks/remind-install-agent-os.sh", "timeout": 5}]}`
-   - Write back
+Delegate to `install-session-hook.ts`:
+
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/install-session-hook.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/install-session-hook.ts" \
+  --home "$HOME" \
+  --hook-src "${CLAUDE_SKILL_DIR}/../../hooks/remind-install-agent-os.sh"
+```
+
+Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop. If `result.already_present === true`: skip silently.
 
 ---
 

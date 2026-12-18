@@ -103,5 +103,28 @@
       "from": "researcher",
       "to": "user-researcher"
     }
-  ]
+  ],
+  "scripts": {
+    "setup-connector": [
+      { "path": "scripts/parse-connector.ts", "version": "1.0.0" },
+      { "path": "scripts/register-mcp.ts", "version": "1.0.0" },
+      { "path": "scripts/install-cache-clear-hook.ts", "version": "1.0.0" },
+      { "path": "scripts/mark-connector-active.ts", "version": "1.0.0" }
+    ],
+    "install-agent-scaffold": [
+      { "path": "scripts/verify-install.ts", "version": "1.0.0" },
+      { "path": "scripts/resolve-release-version.ts", "version": "1.0.0" },
+      { "path": "scripts/register-project.ts", "version": "1.0.0" },
+      { "path": "scripts/install-session-hook.ts", "version": "1.0.0" }
+    ],
+    "update-agent-os": [
+      { "path": "scripts/patch-settings.ts", "version": "1.0.0" },
+      { "path": "scripts/patch-gitignore.ts", "version": "1.0.0" },
+      { "path": "scripts/resolve-canonical.ts", "version": "1.0.0" },
+      { "path": "scripts/inventory-diff.ts", "version": "1.0.0" },
+      { "path": "scripts/apply.ts", "version": "1.0.0" },
+      { "path": "scripts/hash-manifest.ts", "version": "1.0.0" },
+      { "path": "scripts/health-check.ts", "version": "1.0.0" }
+    ]
+  }
 }

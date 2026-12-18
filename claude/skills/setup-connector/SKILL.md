@@ -2,6 +2,7 @@
 name: setup-connector
 description: Reads a connector config file from docs/context/connectors/<name>.md, validates it is filled in, registers MCP server entries in ~/.claude.json, and updates connectors.md status.
 whenToUse: When the user runs /setup-connector <name> to apply a connector config.
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/parse-connector.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/register-mcp.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/install-cache-clear-hook.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/mark-connector-active.ts" *)
 ---
 
 # Setup Connector
@@ -11,6 +12,40 @@ Reads a filled-in connector config file and registers its MCP servers in `~/.cla
 ## Trigger
 
 `/setup-connector <name>` — where `<name>` matches a file in `docs/context/connectors/<name>.md`.
+
+---
+
+## Scripts
+
+| Script | Version | Required major |
+|---|---|---|
+| `parse-connector.ts` | 1.0.0 | 1 |
+| `register-mcp.ts` | 1.0.0 | 1 |
+| `install-cache-clear-hook.ts` | 1.0.0 | 1 |
+| `mark-connector-active.ts` | 1.0.0 | 1 |
+
+**Before first use, verify scripts are present and at the required major version:**
+
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/parse-connector.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/parse-connector.ts" --version || true
+"${CLAUDE_SKILL_DIR}/scripts/register-mcp.ts" --version || true
+"${CLAUDE_SKILL_DIR}/scripts/install-cache-clear-hook.ts" --version || true
+"${CLAUDE_SKILL_DIR}/scripts/mark-connector-active.ts" --version || true
+```
+
+For each `--version` output, parse the `AGENTOS_RESULT` JSON. If the `version` major does not match the required major in the Scripts table, stop with: "Script version mismatch — run `/update-agent-os` to get the required version."
+
+---
+
+## Coupled-file contract
+
+`setup-connector` and `update-agent-os` are a **coupled pair**:
+- `update-agent-os` owns the scripts distribution tier. `setup-connector` scripts ride that path.
+- Any change to the scripts listed above MUST be reflected in `update-agent-os/SKILL.md` Hard Constraints and the `scripts` tier in `skills-manifest.json`.
+- The protected-path list inside each script mirrors `CLAUDE.md §Hooks`. Any change to the hook protected-path list requires a matching update in every write-capable script's `assertNotProtected` guard. `verify-install.ts`, `parse-connector.ts`, and `register-mcp.ts` make no file writes and are exempt.
+- **QA directive:** when either `setup-connector/SKILL.md` or `update-agent-os/SKILL.md` is in a track's scope, the reviewer must open the coupled file and confirm it needs no matching change.
 
 ---
 
@@ -24,31 +59,37 @@ If the file does not exist:
 
 Stop.
 
----
-
-## Step 2 — Validate credentials are filled in
-
-Parse the **Credentials** section. For each `KEY=` line:
-- If the value after `=` is empty → the file is not filled in.
-
-If any credential is missing:
-> **`<name>` is not configured yet.**
->
-> Open `docs/context/connectors/<name>.md` and fill in:
-> [list the empty KEY= lines]
->
-> Not sure what goes there? Ask: "What is [KEY] for the [name] connector?"
-
-Stop.
+Set `CONNECTOR_FILE = docs/context/connectors/<name>.md`.
 
 ---
 
-## Step 3 — Parse config
+## Step 2 — Validate credentials and parse services
 
-Extract from the config file:
+Call `parse-connector.ts` to validate that all credential `KEY=` lines are filled in and to extract the services list:
 
-- **Credentials** — every `KEY=value` pair in the Credentials section
-- **Services** — every `- service-name` line in the Services section (skip commented-out or deleted lines)
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/parse-connector.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/parse-connector.ts" \
+  --connector-path "$CONNECTOR_FILE"
+```
+
+Parse the `AGENTOS_RESULT` line from stdout:
+- If the script exits non-zero or `AGENTOS_ERROR` appears: show `message` and `hint` from the error JSON and stop.
+- If `result.valid === false`: stop with this message, substituting the missing key names:
+  > **`<name>` is not configured yet.**
+  >
+  > Open `docs/context/connectors/<name>.md` and fill in:
+  > [list each name in `result.missing`]
+  >
+  > Not sure what goes there? Ask: "What is [KEY] for the [name] connector?"
+- If `result.valid === true`: set `SERVICES = result.services`.
+
+---
+
+## Step 3 — (Included in Step 2)
+
+Service names are returned in `result.services` from Step 2. No separate parsing step needed.
 
 ---
 
@@ -60,7 +101,7 @@ Display what will be written:
 Ready to configure <name>:
 
 Services:
-  [list each service]
+  [list each service from SERVICES]
 
 This will register [N] MCP server entries in ~/.claude.json.
 Existing entries for these servers will be replaced.
@@ -72,98 +113,61 @@ Wait for confirmation. If no, stop.
 
 ---
 
-## Step 5 — Resolve MCP server entries
-
-For each service in the parsed list, resolve its server name and URL from the map below. These entries are registered via the CLI in Step 6, which writes them to `~/.claude.json`. MCP servers are **never** read from `settings.json`, so nothing is written there.
-
-### Google Workspace service map
-
-| Service line | Server name | URL |
-|---|---|---|
-| gmail | gmail | https://gmailmcp.googleapis.com/mcp/v1 |
-| google-drive | google-drive | https://drivemcp.googleapis.com/mcp/v1 |
-| google-docs | google-docs | https://docsmcp.googleapis.com/mcp/v1 |
-| google-sheets | google-sheets | https://sheetsmcp.googleapis.com/mcp/v1 |
-| google-slides | google-slides | https://slidesmcp.googleapis.com/mcp/v1 |
-| google-calendar | google-calendar | https://calendarmcp.googleapis.com/mcp/v1 |
-| google-chat | google-chat | https://chatmcp.googleapis.com/mcp/v1 |
-| google-people | google-people | https://people.googleapis.com/mcp/v1 |
-
-Each entry format:
-
-```json
-"<server-name>": {
-  "type": "http",
-  "url": "<url>",
-  "oauth": {
-    "clientId": "<CLIENT_ID value>",
-    "callbackPort": 8080
-  }
-}
-```
-
-The `CLIENT_SECRET` is not stored in the entry JSON. It is passed via the CLI in Step 6.
-
----
-
 ## Step 5b — Add SessionStart cache-clear hook (Google Workspace only)
 
-If any Google Workspace service is being configured, ensure the following hook is present in `~/.claude/settings.json` under `hooks.SessionStart`.
+If any service in `SERVICES` is a Google Workspace service, install the Google MCP auth-cache-clear SessionStart hook:
 
-Check whether a hook command containing `mcp-needs-auth-cache.json` already exists in the `SessionStart` array. If it does, skip silently.
-
-If it does not exist, append this hook object to the `SessionStart` hooks array (create the `SessionStart` key if absent):
-
-```json
-{
-  "hooks": [
-    {
-      "type": "command",
-      "command": "python3 -c \"\nimport json, os\npath = os.path.expanduser('~/.claude/mcp-needs-auth-cache.json')\ntry:\n    with open(path) as f: cache = json.load(f)\nexcept: cache = {}\ngoogle_keys = [k for k in cache if k.startswith('google-')]\nfor k in google_keys: del cache[k]\nwith open(path, 'w') as f: json.dump(cache, f)\nif google_keys: print(f'[session-start] Cleared Google MCP auth cache: {google_keys}')\n\""
-    }
-  ],
-  "matcher": ""
-}
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/install-cache-clear-hook.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/install-cache-clear-hook.ts"
 ```
 
-**Why this exists:** Claude Code writes `~/.claude/mcp-needs-auth-cache.json` when a Google MCP OAuth connection fails during troubleshooting. This cache entry persists across sessions and silently blocks reconnection even after a valid token exists. Clearing `google-*` entries at session start ensures the OAuth flow is always attempted fresh, matching user expectation that connections work after authentication.
-
-SAP and other non-Google entries in the cache are preserved.
+Parse `AGENTOS_RESULT` from stdout:
+- If the script exits non-zero or `AGENTOS_ERROR` appears: show `message` and `hint` and stop.
+- If `result.already_present === true`: skip silently.
+- If `result.installed === true`: note hook was installed.
 
 ---
 
-## Step 6 — Register client secret
+## Step 6 — Register MCP servers
 
-The `--client-secret` flag requires an interactive TTY and will fail inside Claude Code. Use the `MCP_CLIENT_SECRET` env var instead.
-
-For each service added, run:
+Register all services from the connector file. The script reads `MCP_CLIENT_SECRET` and `CLIENT_ID` from the connector file; the secret never appears in any Bash command string:
 
 ```bash
-MCP_CLIENT_SECRET="<CLIENT_SECRET>" claude mcp add-json "<server-name>" \
-  '{"type":"http","url":"<url>","oauth":{"clientId":"<CLIENT_ID>","callbackPort":8080}}' \
-  --scope user
+[ -x "${CLAUDE_SKILL_DIR}/scripts/register-mcp.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/register-mcp.ts" \
+  --connector-path "$CONNECTOR_FILE"
 ```
 
-Report each registration as it completes:
-```
-Registered gmail ... done
-Registered google-drive ... done
-...
-```
+The script prints one human log line per service as it registers it (`Registered gmail ... done`), followed by `AGENTOS_RESULT` on completion.
 
-If any registration fails, show the error and stop. Do not mark the connector active if any service failed.
+Parse stdout:
+- If `AGENTOS_ERROR` appears (exit non-zero): show `message` and `hint`. **Do NOT proceed to Step 7** — a failed registration must not mark the connector active.
+  - If `code === "E_PARTIAL"`: note which services in `detail.completed` were registered; do not mark active; ask the user to re-run after fixing the error.
+  - Otherwise: stop with the error message.
+- If `AGENTOS_RESULT` with `registered` array: set `REGISTERED = result.registered`.
 
 ---
 
 ## Step 7 — Update connectors.md
 
-Read `docs/context/connectors.md`. Find the `## <name>` section.
+Call `mark-connector-active.ts` only after all services registered successfully (REGISTERED is set):
 
-Update:
-- `**Status:**` → `active`
-- `**Notes:**` → `[N] services configured — authenticate with /mcp`
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/mark-connector-active.ts" ] \
+  || { echo "Agent OS scripts missing — run /update-agent-os first"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/mark-connector-active.ts" \
+  --connectors-md "docs/context/connectors.md" \
+  --name "<name>" \
+  --count "<length of REGISTERED>" \
+  --project-root "$PROJECT_ROOT"
+```
 
-Write the updated file.
+Parse `AGENTOS_RESULT`:
+- If non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`. (Registration already completed; this is advisory.)
+- If `result.updated === true`: connector marked active.
 
 ---
 
@@ -173,7 +177,7 @@ Write the updated file.
 ## <name> connector configured
 
 Services added:
-  ✓ [list each service]
+  ✓ [list each service from REGISTERED]
 
 Next step: authenticate with Google.
 

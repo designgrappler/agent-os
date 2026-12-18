@@ -1,12 +1,57 @@
 ---
 name: update-agent-os
 description: Synchronizes your local `~/.claude/skills/`, `~/.claude/agents/` installation against the canonical Agent OS library.
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/resolve-canonical.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/inventory-diff.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/apply.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/hash-manifest.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/patch-settings.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/patch-gitignore.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/health-check.ts" *)
 ---
 # Update Agent OS
 Synchronizes your local `~/.claude/skills/` and `~/.claude/agents/` installations against the canonical Agent OS library. Reads the canonical manifest from GitHub, diffs your installed skills and agents against the canonical set, surfaces the current release version, and presents a per-row action table for you to approve before anything is changed. Nothing is written, renamed, or removed without your explicit confirmation.
 
+---
+
+## Scripts
+
+| Script | Version | Required major | Owner |
+|---|---|---|---|
+| `resolve-canonical.ts` | 1.0.0 | 1 | this skill |
+| `inventory-diff.ts` | 1.0.0 | 1 | this skill |
+| `apply.ts` | 1.0.0 | 1 | this skill |
+| `hash-manifest.ts` | 1.0.0 | 1 | this skill |
+| `patch-settings.ts` | 1.0.0 | 1 | this skill |
+| `patch-gitignore.ts` | 1.0.0 | 1 | this skill |
+| `health-check.ts` | 1.0.0 | 1 | this skill |
+
+Before first use in a run, call `--version` for each script and verify the major matches the required major above. On mismatch: "Script version mismatch — run `/update-agent-os` again after bootstrapping (Phase 0)."
+
+---
+
 ## Trigger
 When the user runs `/update-agent-os`, execute the following phases in order.
+
+---
+
+## Phase 0: Self-Bootstrap
+
+**Runs before Phase 1, unconditionally.**
+
+Check whether each script in the Scripts table above exists at `${CLAUDE_SKILL_DIR}/scripts/<name>.ts` and is executable:
+
+```bash
+for script in resolve-canonical inventory-diff apply hash-manifest patch-settings patch-gitignore health-check; do
+  [ -x "${CLAUDE_SKILL_DIR}/scripts/${script}.ts" ] && echo "PRESENT:${script}" || echo "MISSING:${script}"
+done
+```
+
+**If all scripts are PRESENT:** check major version for each using `"${CLAUDE_SKILL_DIR}/scripts/<name>.ts" --version`. If all major versions match the Scripts table, proceed to Phase 1 silently.
+
+**If any script is MISSING or has a wrong major version:**
+1. Tell the user: "Bootstrapping update-agent-os scripts — fetching from canonical source."
+2. Determine the canonical root URL (from project `skills-manifest.json` `canonical-registry` field, or default `https://raw.githubusercontent.com/designgrappler/agent-os/main`).
+3. For each missing or outdated script, fetch it from `<canonical-root>/claude/skills/update-agent-os/scripts/<name>.ts` and write it to `~/.claude/skills/update-agent-os/scripts/<name>.ts` using the Write tool. Create the `scripts/` directory if absent.
+4. Run `chmod +x ~/.claude/skills/update-agent-os/scripts/*.ts`.
+5. Re-run the version checks. If any still fail, stop with: "Bootstrap failed — could not fetch scripts. Check your network connection and retry."
+6. Proceed to Phase 1.
+
+> **Note:** `~/.claude/skills/update-agent-os/scripts/` is a global path, not on the project protected-path list. Write tool calls to that path bypass the execution-guard hooks by design.
 
 ---
 
@@ -30,156 +75,76 @@ When the user runs `/update-agent-os`, execute the following phases in order.
 
 This gate is informational, not a hard block. The user decides.
 
-1. Attempt to fetch the canonical manifest directly from GitHub:
-   - Default URL: `https://raw.githubusercontent.com/designgrappler/agent-os/main/skills-manifest.json`
-   - If a `skills-manifest.json` exists in the project root with a `canonical-registry` URL, that URL overrides the default above.
+**Delegate manifest fetch to `resolve-canonical.ts`:**
 
-2. **Stale registry detection (runs before fetch).** If a `skills-manifest.json` exists in the project root, run:
+```bash
+[ -x "${CLAUDE_SKILL_DIR}/scripts/resolve-canonical.ts" ] \
+  || { echo "Scripts missing — run Phase 0 bootstrap"; exit 1; }
+"${CLAUDE_SKILL_DIR}/scripts/resolve-canonical.ts" \
+  --project-root "$PROJECT_ROOT" \
+  --home "$HOME" \
+  --manifest-output "/tmp/agentos-manifest-$$.json"
+```
 
-   ```bash
-   grep "canonical-registry" skills-manifest.json
-   ```
+Parse `AGENTOS_RESULT` from stdout. Set `MANIFEST_PATH` to `result.manifestWritten`. On non-zero exit or `AGENTOS_ERROR` with code `E_NETWORK`: stop immediately with:
+> "Cannot reach the canonical source at `<URL>`. Check your network connection and try again."
 
-   If the output contains `gastownhall` (the retired org):
-   - Print: `Stale registry detected: gastownhall/agent-os is retired. Updating skills-manifest.json to designgrappler/agent-os.`
-   - Rewrite `skills-manifest.json` in the project root, replacing the `canonical-registry` value with `https://raw.githubusercontent.com/designgrappler/agent-os/main/skills-manifest.json`. Preserve all other fields.
-   - Also update `release-version` to use the key name `release-version` if the file uses the old key `installed-version`.
-   - Continue using the corrected URL for the rest of this run.
+If `result.registryRewritten === true`: print `Stale registry detected: gastownhall/agent-os is retired. Updated skills-manifest.json to designgrappler/agent-os.`
 
-3. **If the fetch fails** (network unavailable, 404, or any HTTP error): stop immediately and surface a clear error:
-   > "Cannot reach the canonical source at `<URL>`. Check your network connection and try again."
-   Do not proceed to Phase 2.
+Set `SESSION_VERSION` = `result.sessionVersion`, `CANONICAL_VERSION` = `result.canonicalVersion`.
+
+**Active session comparison** (runs after fetch when `SESSION_VERSION` is non-null):
+3. Compare `SESSION_VERSION` to `CANONICAL_VERSION`:
+   - If they are **identical**: proceed normally.
+   - If they **differ**: surface the message below and halt at Phase 5 pending user confirmation:
+     > "Active session detected at **<stamped-version>**. Applying canonical **<canonical-version>** will update the skills for the next session. Proceed with update now, or cancel to update at next session start?"
+     - If the user replies to proceed: continue through all phases normally.
+     - If the user replies to cancel: stop after Phase 4. Print: `Update deferred — skills unchanged. Re-run /update-agent-os at next session start.`
 
 
 ---
 
 ## Phase 2: Inventory
 
-**Skills:**
-1. Check whether `~/.claude/skills/` exists.
-   - If **absent**: silently create the directory (`mkdir -p ~/.claude/skills/`). The installed skill set is empty.
-   - If **present**: continue.
-2. List all `<name>/` subdirectories in `~/.claude/skills/` that contain a `SKILL.md` file. This is the **installed skill set**.
-3. Read the `skills` array from the resolved manifest. This is the **canonical skill set**.
+**Delegate mechanical inventory to `inventory-diff.ts`:**
 
-**Agents:**
-4. Check whether `~/.claude/agents/` exists.
-   - If **absent**: silently create the directory (`mkdir -p ~/.claude/agents/`). The installed agent set is empty.
-   - If **present**: continue.
-5. List all `<name>.md` files in `~/.claude/agents/`. This is the **installed agent set**.
-6. Read the `agents` array from the resolved manifest. This is the **canonical agent set**.
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/inventory-diff.ts" \
+  --home "$HOME" \
+  --project-root "$PROJECT_ROOT" \
+  --manifest "$MANIFEST_PATH" \
+  --output "/tmp/agentos-diff-$$.json"
+```
 
-**Hooks:**
-H1. Read the `hooks[]` array from the resolved `skills-manifest.json`. This is the **canonical hook set** (a list of `.sh` filenames). For each entry, read the canonical hook file contents from `<canonical-source>/claude/hooks/<E>`.
-   - **Absent-path:** if the canonical source has no `claude/hooks/` directory OR `skills-manifest.json` has no `hooks[]` key, treat the canonical hook set as empty and **skip the Hooks phase entirely without error**.
-H2. Check whether `.claude/hooks/` exists in the working directory.
-   - If **absent**: silently create the directory (`mkdir -p .claude/hooks/`). The installed hook set is empty.
-   - If **present**: list all `.sh` files in `.claude/hooks/`. The installed hook set is these filenames.
+Parse `AGENTOS_RESULT`. Set `DIFF_PATH` = `result.outputPath`. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop.
 
-Note: Hooks are **project-scoped** (`.claude/hooks/`). Do NOT inventory or modify `~/.claude/hooks/`.
+The script inventories skills, agents, hooks, and scripts from both installed and canonical sets; creates absent `~/.claude/skills/`, `~/.claude/agents/`, and `.claude/hooks/` directories silently; performs three-way SHA-256 sub-classification for Outdated rows against the hash manifests; detects retired artifacts; and scans CLAUDE.md for markers.
 
-**Release info:**
-- Read `release-version` from the manifest. This is the **canonical release version**.
-
-Display neither list yet — hold all data for Phase 3.
+Display neither list yet — the diff output file holds all data for Phase 3 → Phase 4.
 
 ---
 
 ## Phase 3: Diff
 
-**For skills** — produce three lists by comparing canonical against installed:
+**Read the diff output from `$DIFF_PATH`** (written by Phase 2). The JSON structure:
 
-**a. New** — present in canonical `skills` array but absent from `~/.claude/skills/`.
-
-**b. Removed** — present in `~/.claude/skills/` but absent from the canonical `skills` array.
-- Cross-array invariant guard: if the candidate IS in canonical `skills`, treat as current (no rename, no removal). Surface diagnostic: `Manifest invariant warning: <name> appears in both skills[] and renames[].from. Treating as canonical (no action).`
-- Check the manifest `renames` array first (confirmed rename). For unmatched names, apply name-similarity heuristic as **suggestion only** requiring explicit user confirmation.
-
-**c. Outdated** — present in both but file contents differ.
-
-**For agents** — produce three parallel lists with the same logic.
-
-**For hooks** — skip entirely if the canonical hook set is empty.
-
-**a. New** — filenames in canonical `hooks[]` but absent from `.claude/hooks/`.
-
-**b. Outdated** — filenames in both, but contents differ.
-
-**c. Removed-from-canonical** — filenames in `.claude/hooks/` but absent from canonical. **Default: Keep local hook (no canonical match).** Never auto-removed.
-
-**Three-way merge detection (applies to all Outdated rows):**
-
-For every file classified as Outdated (skills, agents, or hooks), apply the following sub-classification before recording the row in the diff table.
-
-Read the hash manifest for the appropriate install tier:
-- Skills and agents: `~/.claude/agent-os-manifest.json`
-- Hooks: `.claude/agent-os-manifest.json`
-
-If the manifest file is absent, or it contains no `files` entry for this file's path, classify the row as **Clean update** and proceed as today — no base was recorded yet (first-install context). No error.
-
-If a manifest entry exists for this file:
-1. Read the `base-hash` value from the entry.
-2. Compute the SHA-256 hash of the local installed file:
-   ```bash
-   shasum -a 256 "<local-file-path>" | cut -d' ' -f1
-   ```
-3. Sub-classify:
-   - If local-hash == base-hash: **Clean update** — canonical has changed but the local file is unmodified from the last recorded install. Safe to overwrite as today.
-   - If local-hash != base-hash: **Three-way conflict** — the local file has been modified since the last recorded install AND canonical has also changed. Requires explicit per-file resolution. Never blind-overwrite.
-
-Record each Outdated row's sub-classification (Clean update or Three-way conflict) and carry it into Phase 4 and Phase 5.
-
-**Absent manifest is not an error.** The skill's existing tolerance posture applies: a missing manifest means first-install context for all Outdated rows on this run — no conflict detection; manifest is written at end of Phase 5.
-
-**Retired-artifacts detection (fires every run):**
-
-Using the canonical `agents[]` and `skills[]` arrays already resolved in Phase 2, perform a canonical diff against local agent and skill directories. Do not use a hardcoded filename list.
-
-**Agent canonical diff — global (`~/.claude/agents/`):**
-For each `.md` file in `~/.claude/agents/`: extract the basename without `.md`. If that name is NOT in the canonical `agents[]` array, emit: `RETIRED:global:~/.claude/agents/<filename>.md`
-
-**Agent canonical diff — project-local (`.claude/agents/`):**
-For each `.md` file in `.claude/agents/`: extract the basename without `.md`. If that name is NOT in the canonical `agents[]` array, emit: `RETIRED:project:.claude/agents/<filename>.md`
-
-**Project-local skill canonical diff (`.claude/skills/`):**
-For each subdirectory in `.claude/skills/` that contains a `SKILL.md` file: if the subdirectory name is NOT in the canonical `skills[]` array AND NOT in any `renames[].from` entry, emit: `RETIRED:project:.claude/skills/<name>/`
-
-Note: `~/.claude/skills/` stale entries are already covered by the Removed list in the main Phase 3 diff above. This step is scoped to `.claude/skills/` (project-local) only.
-
-**Path-structure artifacts (explicit path checks — unchanged):**
-
-```bash
-[ -f "AGENTIC.md" ]                        && echo "RETIRED:path:AGENTIC.md"
-[ -d "claude/skills/report-track-status" ] && echo "RETIRED:path:claude/skills/report-track-status/"
+```json
+{
+  "rows": [{"type": "skill|agent|hook|script", "name": "...", "status": "New|Outdated|Current|LocalOnly", "subclass": "CleanUpdate|ThreeWayConflict|null", ...}],
+  "retired": [{"type": "agent|skill|path", "path": "..."}],
+  "claudeMdMarkers": {"legacyFormat": false, "bridgeDoc": false, "teamTableStale": []},
+  "invariantWarnings": []
+}
 ```
 
-For every `RETIRED:` line produced above, add a `[retired]` row to the diff table (Phase 4). The row shows the exact `rm` or `rm -rf` command and requires the user to type `yes` before deletion executes.
+Apply the following wrapper-layer processing:
 
-If the above produces no `RETIRED:` lines, print: `Retired artifacts: None found.`
+**Name-similarity heuristic (retained in wrapper):** For skills/agents with status `LocalOnly` whose name resembles a Removed row (typo, case change), offer a **suggestion only** requiring explicit user confirmation. Never treat heuristic as a confirmed rename.
 
-**CLAUDE.md legacy format check (always runs):** If a `CLAUDE.md` exists in the working directory, check whether it contains `## Initialization Loop` or references to `AGENTIC.md`. If either marker is present, add an `[outdated]` row to the diff table:
+**CLAUDE.md reference scan (retained in wrapper, fires on rename or removal only):**
+If `rows` contains at least one Removed or renamed row: scan `CLAUDE.md` for references to those names and collect `CLAUDE.md reference list` for Phase 4.
 
-| CLAUDE.md | [claude.md] | Outdated — manual only | Legacy format detected. Back up customizations, then replace with the lean bootstrap template at `~/.claude/skills/install-agent-scaffold/SKILL.md` (section 4a). |
-
-**CRITICAL: this row is manual-migration only.** It must NOT appear in the approval tiers as an overwrite candidate. In Phase 4, explicitly exclude `[claude.md]` rows from all approval tiers (New, Outdated, Hook). In Phase 5 Apply, `[claude.md]` rows are informational only — never write, overwrite, or modify `CLAUDE.md`. The block-orchestrator-execution hook already prevents this, but the skill must encode it explicitly so no future implementor creates an auto-overwrite path.
-
-**CLAUDE.md bridge-doc convention check (always runs):** If a `CLAUDE.md` exists in the working directory, scan it for the deprecated disk-write bridge-doc convention — markers: any of `handoff-t`, `docs/context/handoff`, or `Handoff Bridge` co-located with a `write` or `docs/context` instruction. If any marker is present, add an informational `[claude.md]` row to the diff table:
-
-| CLAUDE.md | [claude.md] | Outdated — manual only | Deprecated bridge-doc convention detected. Migrate to the dynamic agent-spawn bridge convention — bridge docs are now created at agent-spawn time, not written to disk. |
-
-**CRITICAL: this row is manual-migration only.** It must NOT appear in any approval tier and must never trigger a `CLAUDE.md` write, overwrite, or edit. In Phase 4, explicitly exclude this row from all approval tiers (New, Outdated, Hook). In Phase 5 Apply, this row is informational only — no action. Same hard constraint as the legacy-format row.
-
-**CLAUDE.md reference scan (fires on rename or removal only):**
-If the diff contains at least one rename or removal: scan `CLAUDE.md` for references to renamed/removed skill names (auto-trigger rows, inline `/skill-name` mentions, path literals). Collect hits as `CLAUDE.md reference list`. Hold for Phase 4.
-
-**CLAUDE.md Team table reconciliation (runs unconditionally when CLAUDE.md exists):**
-If `CLAUDE.md` is present in the working directory, scan it for a Team Architecture table — any markdown table containing columns named `Role`, `Function`, or `Agent` with agent name rows. For each agent name found in the table body rows:
-1. Check whether that name is present in the canonical `agents[]` array.
-2. If the name is **not** in `agents[]`, add a `[claude.md]` row to the diff table:
-
-| CLAUDE.md — Team table | [claude.md] | Stale agent reference | Remove or replace with canonical agent name |
-
-Each such row requires explicit user approval before any edit is made to `CLAUDE.md`. Same hard constraint as all `[claude.md]` rows: never auto-applied, never included in any approval tier. Display in the table for visibility only; the user must explicitly instruct the edit.
+**Phase 3 output:** a completed set of rows with the wrapper-layer heuristic suggestions appended, ready for Phase 4 rendering. All other detection (three-way sub-classification, retired artifacts, CLAUDE.md marker scans, invariant warnings) was done by the script.
 
 ---
 
@@ -255,79 +220,42 @@ Wait for the user's response before proceeding to Phase 5.
 
 ## Phase 5: Apply
 
-For each action the user approved, execute one at a time:
+**Delegate mechanical apply to `apply.ts`:**
 
-**Skills:**
-- **Install:** create `~/.claude/skills/<name>/` and copy the canonical `SKILL.md`. Print: `installed ~/.claude/skills/<name>/SKILL.md`
-- **Rename (confirmed from manifest):** rename directory; overwrite with canonical version. Print: `renamed ~/.claude/skills/<old-name>/ → ~/.claude/skills/<new-name>/`
-- **Update:** overwrite `~/.claude/skills/<name>/SKILL.md` with canonical. Print: `updated ~/.claude/skills/<name>/SKILL.md`
-- **Remove:** delete `~/.claude/skills/<name>/`. Print: `removed ~/.claude/skills/<name>/`
-- **Skip:** print: `skipped <name>`
+After the user approves actions, build the plan JSON — a flat array where each row is one approved action:
 
-**Agents:**
-- **Install:** create `~/.claude/agents/<name>.md` with canonical content. Print: `installed ~/.claude/agents/<name>.md`
-- **Rename (confirmed from manifest):** rename file; overwrite if new name in canonical. Print: `renamed ~/.claude/agents/<old-name>.md → ~/.claude/agents/<new-name>.md`
-- **Update:** overwrite `~/.claude/agents/<name>.md` with canonical. Print: `updated ~/.claude/agents/<name>.md`
-- **Remove:** delete `~/.claude/agents/<name>.md`. Print: `removed ~/.claude/agents/<name>.md`
-- **Skip:** print: `skipped <name>`
+```json
+[
+  {"type": "skill",  "name": "<skill-name>",         "action": "install|update|remove", "content": "<canonical SKILL.md text>"},
+  {"type": "agent",  "name": "<agent-name>",          "action": "install|update|remove", "content": "<canonical agent.md text>"},
+  {"type": "hook",   "name": "<hook-file.sh>",         "action": "install|update|remove", "content": "<canonical hook text>"},
+  {"type": "script", "name": "<skill>/<file>.ts",      "action": "install|update|remove", "content": "<script text>",
+                     "skillName": "<skill>", "relativePath": "scripts/<file>.ts"}
+]
+```
 
-**CLAUDE.md references** (applied after all skill and agent changes):
-- For each approved `[claude.md]` row from the **rename reference scan** (Phase 3 CLAUDE.md reference scan), apply the edit to `CLAUDE.md`. Print: `updated CLAUDE.md line <N>: <old-ref> → <new-ref>`
-- **`[claude.md]` rows from the CLAUDE.md legacy format check are NEVER acted on here.** These rows are informational only — never write, overwrite, or modify `CLAUDE.md` based on a legacy format detection row. No action, no prompt, no write.
+For install/update rows set `content` to the canonical file text. For remove rows omit `content`. Rename actions are expressed as a remove + install pair.
 
-**Hooks:**
-- **Install (confirmed):** copy canonical hook to `.claude/hooks/<E>`. Print: `installed .claude/hooks/<E>`
-- **Update (confirmed per-hook):** overwrite `.claude/hooks/<E>`. Print: `updated .claude/hooks/<E>`
-- **Remove (confirmed per-hook opt-in only):** delete `.claude/hooks/<E>`. Print: `removed .claude/hooks/<E>`
-- **Keep (default for Removed-from-canonical):** print: `skipped .claude/hooks/<E> (kept local)`
-- **Do NOT edit user-owned `.claude/settings.json` fields** (`permissions`, allow/deny lists, `mcpServers`, custom hooks). Canonical fields are patched if-absent by Phase 7 only. If a new hook was installed, print advisory: `note: verify .claude/settings.json PreToolUse wiring references .claude/hooks/<E>`
+Write the plan to `/tmp/agentos-plan-$$.json`, then:
+
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/apply.ts" \
+  --plan "/tmp/agentos-plan-$$.json" \
+  --home "$HOME" \
+  --project-root "$PROJECT_ROOT" \
+  --sprint-id "$SPRINT_ID" \
+  --canonical-version "$CANONICAL_VERSION"
+```
+
+Parse `AGENTOS_RESULT`. On exit 6 (partial apply): report what succeeded and what failed; show the `failed` array entries. On any other non-zero exit: show `AGENTOS_ERROR.message` and `hint`, stop.
+
+The script handles all filesystem writes — skill directory creation, agent files, hook files (chmod +x), script files (chmod +x), hash-manifest upsert after all writes, and execution receipt append.
+
+**CLAUDE.md reference updates (wrapper-retained):** After the script completes: for each user-approved `[claude.md]` row from the Phase 3 rename reference scan, apply the edit to `CLAUDE.md` using the Edit tool. Print: `updated CLAUDE.md line <N>: <old-ref> → <new-ref>`. Never act on `[claude.md]` legacy format or bridge-doc rows — these are informational only.
+
+**Hook settings.json advisory (wrapper-retained):** If any hook row was applied, print: `note: verify .claude/settings.json PreToolUse wiring references .claude/hooks/<E>`
 
 Never apply an action the user did not explicitly approve.
-
-**Hash manifest update (runs after all writes complete):**
-
-After all Install, Update, and Rename writes for this run complete, record the SHA-256 hash of each written file in the appropriate hash manifest. This establishes the new base for three-way conflict detection on future runs.
-
-For each file written during this Phase 5 run (Install, Update, Rename — not Skip or Remove):
-1. Compute the SHA-256 hash of the written file:
-   ```bash
-   shasum -a 256 "<installed-file-path>" | cut -d' ' -f1
-   ```
-2. Upsert the entry in the appropriate manifest:
-   - Skills and agents written to `~/.claude/` → `~/.claude/agent-os-manifest.json`
-   - Hooks written to `.claude/hooks/` → `.claude/agent-os-manifest.json`
-
-Manifest format (JSON; matches `skills-manifest.json` tooling discipline — no new parser):
-```json
-{
-  "schema-version": "1",
-  "last-updated": "<ISO-8601>",
-  "files": {
-    "<installed-file-path>": {
-      "base-hash": "<sha256-hex>",
-      "updated": "<ISO-8601>"
-    }
-  }
-}
-```
-
-Write rules:
-- If the manifest file does not exist: create it with the new entries.
-- If the manifest file exists: read, merge new/updated entries (upsert by path key), write back. **Never remove existing entries for files not touched this run.**
-- If the manifest file exists but is not valid JSON: skip silently and print: `Hash manifest update skipped — <path> is not valid JSON; not modified.` Do not fail Phase 5.
-- **Do not write the manifest if Phase 5 produced no writes** (all rows were skipped or removed).
-- **Write the manifest only after all Phase 5 writes complete** — mirrors the `skill-receipts.jsonl` append-at-success pattern. Per-file writes are not recorded individually mid-pass.
-
-Print on manifest update: `hash manifest updated — <N> entries recorded in <manifest-path>`
-
-**Execution receipt:** On successful completion of Phase 5 Apply, append one line to `docs/context/skill-receipts.jsonl` (create the file if absent):
-```json
-{"skill":"update-agent-os","timestamp":"<ISO-8601 timestamp>","sprint":"<sprint-id>","version":"<release-version>","flags":[]}
-```
-- `timestamp`: current ISO-8601 datetime (e.g. `2026-09-02T14:30:00Z`)
-- `sprint`: read from `docs/context/plan.md` — match `## Current Sprint: <ID>` (e.g. `S81`); if not found use `"unknown"`
-- `version`: the canonical `release-version` resolved in Phase 1 (not the local installed version); if not available use `"unknown"`
-- Append only — never overwrite. Create the file and any missing parent directories silently if absent.
 
 ---
 
@@ -335,17 +263,21 @@ Print on manifest update: `hash manifest updated — <N> entries recorded in <ma
 
 **Condition:** Runs automatically on every update run (unconditional — not gated on actions applied).
 
-Ensures the project has a local pointer to the global connectors registry.
+**Delegate to `patch-gitignore.ts`:**
 
-1. Check whether `~/.claude/connectors.md` exists.
-   - If **absent**: skip this phase silently. Print: `Phase 6 skipped — ~/.claude/connectors.md not found.`
-2. Check whether `docs/context/connectors.md` already exists (as a symlink or file).
-   - If **present**: skip silently. Print: `connectors symlink   already present`
-3. If `~/.claude/connectors.md` exists and `docs/context/connectors.md` is absent:
-   - Create `docs/context/` if it does not exist.
-   - Run: `ln -sf ~/.claude/connectors.md docs/context/connectors.md`
-   - Add `docs/context/connectors.md` to `.gitignore` if not already present (only when a `.gitignore` file exists — do not create one).
-   - Print: `connectors symlink   created → docs/context/connectors.md`
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/patch-gitignore.ts" \
+  --home "$HOME" \
+  --project-root "$PROJECT_ROOT"
+```
+
+Parse `AGENTOS_RESULT`. On non-zero exit: show `AGENTOS_ERROR.message` and `hint`; continue (non-fatal).
+
+Print status based on result:
+- `result.symlinkCreated === true` → `connectors symlink   created → docs/context/connectors.md`
+- `result.symlinkAlreadyPresent === true` → `connectors symlink   already present`
+- Neither (source absent) → `Phase 6 skipped — ~/.claude/connectors.md not found.`
+- `result.gitignoreUpdated === true` → `gitignore   updated — added: <result.linesAdded.join(", ")>`
 
 ---
 
@@ -353,22 +285,27 @@ Ensures the project has a local pointer to the global connectors registry.
 
 **Condition:** Runs automatically after Phase 5 whenever at least one action was applied.
 
-Reads `.claude/settings.json` and adds **canonical** fields **only when they are absent**. This never overwrites an existing value and never touches a user-owned field.
+**Delegate to `patch-settings.ts --target project`:**
 
-1. If `.claude/settings.json` does not exist, skip this phase entirely (the install path owns first creation). Do not create the file here.
-2. Read and parse `.claude/settings.json`. If it is malformed JSON, skip with advisory: `Phase 7 skipped — .claude/settings.json is not valid JSON; not modified.` Never rewrite a file you could not parse.
-3. For each canonical field below, patch **only if the field is absent**. If the field is present with any value, leave it untouched (no overwrite):
-   - **`worktree.baseRef`** — canonical value: `"head"`. If the `worktree` object is absent, create it with `{ "baseRef": "head" }`. If `worktree` exists but `baseRef` is absent, add `baseRef: "head"`. If `worktree.baseRef` already has a value, do nothing.
-   - **Standard `Stop` hook** — canonical value: the hygiene-reminder Stop hook block that `install-agent-scaffold` writes (section 4g of `install-agent-scaffold/SKILL.md`). If `hooks.Stop` is absent, add the standard block. If `hooks.Stop` already exists (any entry), do nothing — never append to or rewrite an existing Stop hook array.
-4. **Never read, write, add, remove, or reorder** `permissions`, allow/deny lists, `mcpServers`, or any hook other than an absent standard `Stop`. These are user-owned.
-5. Preserve all existing fields, key order where practical, and formatting. Write back only if at least one canonical field was added.
-6. Print a status block:
-   ```
-   Canonical settings.json patch-if-absent:
-     worktree.baseRef   added ("head")   |  already present (unchanged)
-     hooks.Stop         added            |  already present (unchanged)
-   ```
-   Status tokens: `added` / `already present (unchanged)` / `skipped — no settings.json` / `skipped — invalid JSON`.
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/patch-settings.ts" \
+  --target project \
+  --home "$HOME" \
+  --project-root "$PROJECT_ROOT"
+```
+
+Parse `AGENTOS_RESULT`. On non-zero exit: show `AGENTOS_ERROR.message` and `hint`; continue (non-fatal).
+
+Print status block based on result:
+```
+Canonical settings.json patch-if-absent:
+  worktree.baseRef   added ("head")  |  already present (unchanged)  [from result.worktreeBaseRefAdded]
+  hooks.Stop         added           |  already present (unchanged)  [from result.stopHookAdded]
+```
+
+If `result.skipped` is set: print `Phase 7 skipped — <result.skipped>`.
+
+The script patches **only absent** canonical fields (`worktree.baseRef`, standard `Stop` hook). It never overwrites an existing value and never touches user-owned fields (`permissions`, allow/deny lists, `mcpServers`, custom hooks).
 
 ---
 
@@ -376,38 +313,30 @@ Reads `.claude/settings.json` and adds **canonical** fields **only when they are
 
 **Condition:** Runs unconditionally on every update run.
 
-Installs the Agent OS new-project detection hook globally so it fires in every project session.
-
 > Note: `agent-os-scaffold-check.sh` is intentionally **not** listed in `skills-manifest.json` `hooks[]`. That array enumerates project-scoped hooks installed to `.claude/hooks/`; scaffold-check is a global hook installed to `~/.claude/hooks/` by this phase alone. Its absence from `hooks[]` is correct — do not add it there.
 
-1. Check whether `~/.claude/hooks/` exists. If not, create it silently.
-2. Copy `claude/hooks/agent-os-scaffold-check.sh` from the canonical source to `~/.claude/hooks/agent-os-scaffold-check.sh`.
-3. Make the installed copy executable: `chmod +x ~/.claude/hooks/agent-os-scaffold-check.sh`.
-4. Patch `~/.claude/settings.json` **patch-if-absent**: add the `UserPromptSubmit` hook entry **only if `hooks.UserPromptSubmit` is absent**.
-   - Read `~/.claude/settings.json`. If it does not exist or is not valid JSON, skip the settings patch and print: `Phase 8 settings patch skipped — ~/.claude/settings.json absent or invalid JSON; not modified.`
-   - If `hooks.UserPromptSubmit` already exists (any value), do not touch it.
-   - If absent, add:
-     ```json
-     "UserPromptSubmit": [
-       {
-         "matcher": "",
-         "hooks": [
-           {
-             "type": "command",
-             "command": "~/.claude/hooks/agent-os-scaffold-check.sh"
-           }
-         ]
-       }
-     ]
-     ```
-     under the existing `hooks` object (or create `hooks` if absent). **Never overwrite any other hooks key.**
-   - **Security constraint:** `~/.claude/settings.json` may contain live secrets (`ANTHROPIC_AUTH_TOKEN`, API keys). Read, parse, patch one absent field, write back. Never log or surface secret values.
-5. Print a status block:
-   ```
-   Phase 8: Global scaffold-check hook
-     hook installed         ~/.claude/hooks/agent-os-scaffold-check.sh
-     UserPromptSubmit       added  |  already present (unchanged)  |  skipped — settings.json absent or invalid
-   ```
+**Delegate to `patch-settings.ts --target global`:**
+
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/patch-settings.ts" \
+  --target global \
+  --home "$HOME" \
+  --project-root "$PROJECT_ROOT" \
+  --hook-src "${CANONICAL_SOURCE}/claude/hooks/agent-os-scaffold-check.sh"
+```
+
+Where `CANONICAL_SOURCE` is the local checkout path of the canonical source (resolved from `MANIFEST_PATH`). If the hook source file cannot be located, omit `--hook-src` and let the script skip the hook copy (the `UserPromptSubmit` patch still runs).
+
+Parse `AGENTOS_RESULT`. On non-zero exit: show `AGENTOS_ERROR.message` and `hint`; continue (non-fatal).
+
+Print status block based on result:
+```
+Phase 8: Global scaffold-check hook
+  hook installed         ~/.claude/hooks/agent-os-scaffold-check.sh   |  hook copy skipped (no --hook-src)
+  UserPromptSubmit       added  |  already present (unchanged)  |  skipped — settings.json absent or invalid
+```
+
+The script: creates `~/.claude/hooks/` if absent, copies and chmods the hook when `--hook-src` is provided, reads `~/.claude/settings.json`, and patches `hooks.UserPromptSubmit` only when absent. It never logs secret values from the settings file.
 
 > **Decision (T78.1b, S78):** `~/.claude/hooks/` is an authorized write target for this skill. The scaffold-check hook is the only file this skill writes there. The "Do NOT modify `~/.claude/hooks/`" constraint below carries an explicit exception for this file.
 
@@ -444,22 +373,33 @@ If no files were changed during Phase 5: skip this block silently.
 
 Runs automatically after Phase 5 whenever at least one action was applied.
 
-1. **`release-version` stamp (check-and-write):** Read `skills-manifest.json` at the project root.
-   - **File exists, version differs:** Rewrite the `release-version` field to the canonical version (surfaced in Phase 4). Preserve all other fields and their key order. Report: `skills-manifest.json release-version updated → [canonical version]`.
-   - **File exists, version matches:** No write. Report: `skills-manifest.json release-version already current — no write`.
-   - **File absent:** Skip. Report: `skills-manifest.json not found — skipping (install path owns first creation)`.
-   - **File present but malformed JSON:** Skip with advisory: `skills-manifest.json is malformed JSON — skipping release-version stamp. Run /install-agent-scaffold or fix manually.`
-2. Confirm the orchestrator skill exists at `claude/skills/orchestrator/SKILL.md`.
-3. Confirm `CLAUDE.md` contains `## Orchestrator Behavior`.
+**Delegate to `health-check.ts`:**
 
-Print result:
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/health-check.ts" \
+  --project-root "$PROJECT_ROOT" \
+  --home "$HOME" \
+  --canonical-version "$CANONICAL_VERSION"
+```
+
+Parse `AGENTOS_RESULT`. On non-zero exit: show `AGENTOS_ERROR.message` and `hint`; continue (non-fatal).
+
+Print result based on `result.pass`:
 ```
 Post-update health check: PASS
 ```
-Or if any check fails:
+Or if `result.pass === false`:
 ```
 Post-update health check: FAIL — [specific check that failed]
 ```
+
+Failed checks are identified by: `result.orchestratorPresent === false` → orchestrator skill missing; `result.claudeMdHasOrchestratorBehavior === false` → CLAUDE.md missing `## Orchestrator Behavior`.
+
+The script also updates `skills-manifest.json` `release-version` field if it differs from `--canonical-version`. Print the `releaseVersionStatus` message:
+- `updated` → `skills-manifest.json release-version updated → <CANONICAL_VERSION>`
+- `already_current` → `skills-manifest.json release-version already current — no write`
+- `skipped_absent` → `skills-manifest.json not found — skipping (install path owns first creation)`
+- `skipped_malformed` → `skills-manifest.json is malformed JSON — skipping release-version stamp. Run /install-agent-scaffold or fix manually.`
 
 A FAIL here does not block the summary — it is advisory, prompting the user to run `/check-agent-os` for full diagnosis.
 
@@ -481,6 +421,9 @@ If `CLAUDE.md` is absent: print `No CLAUDE.md in working directory — skipping 
 
 - Any change to how this skill treats a **canonical** field or file MUST be reflected in `install-agent-scaffold/SKILL.md`, and vice versa, so install and update stay in sync.
 - **Settings.json note:** this skill **patches canonical fields into `.claude/settings.json` only when they are absent** (`worktree.baseRef`, the standard `Stop` hook — see the patch-if-absent step) and **never overwrites user-owned fields** (`permissions`, allow/deny lists, `mcpServers`, custom hooks). The canonical tier is supplied once by `install-agent-scaffold`; this skill only adds a missing canonical default. Do not extend this skill to write or overwrite any user-owned field without an approved safety review.
+- **Scripts tier:** `patch-settings.ts` and `patch-gitignore.ts` are shared with `install-agent-scaffold` (owned by this skill, called cross-skill from `install-agent-scaffold`). Any change to their CLI interface (flag names, result fields, exit codes) requires updating both SKILL.md files. Version the script and bump the required-major in both Scripts tables when the interface changes in a breaking way.
+- **Scripts distribution:** `skills-manifest.json` `scripts` entries for all three first-batch skills are authoritative for the update/install path. Any script added to or removed from a skill's `scripts/` directory MUST have a matching entry added or removed in `skills-manifest.json`.
+- **Protected-path guard:** the `assertNotProtected` list in every write-capable script mirrors `CLAUDE.md §Hooks`. Any change to the protected-path list requires the same change in every script. Every write-capable script carries both the guard function and a corresponding exit-3 or presence test in its test suite.
 - **QA directive:** when either `update-agent-os/SKILL.md` or `install-agent-scaffold/SKILL.md` is in a track's scope, the reviewer must open the coupled file and confirm it needs no matching change. Changing one without a recorded decision on the other is a review failure.
 
 ---
@@ -489,16 +432,17 @@ If `CLAUDE.md` is absent: print `No CLAUDE.md in working directory — skipping 
 
 - **Write targets are enumerated.** This skill writes only to:
   1. `~/.claude/skills/<name>/SKILL.md`
-  2. `~/.claude/agents/<name>.md`
-  3. `docs/context/connectors.md` — Phase 6 symlink only; never created as a regular file
-  4. `.claude/hooks/<name>.sh` (confirm-required per-hook)
-  5. `CLAUDE.md` — reference updates only (Phase 5 and Phase 11, user-approved)
-  6. `.claude/settings.json` — Phase 7 patch-if-absent of canonical fields only (`worktree.baseRef`, standard `Stop` hook); never overwrites an existing value, never touches user-owned fields.
-  7. `~/.claude/hooks/agent-os-scaffold-check.sh` — Phase 8 only; **exception to the general `~/.claude/hooks/` prohibition.** This is the single authorized global hook write. Decision recorded in T78.1b (S78).
-  8. `~/.claude/settings.json` `hooks.UserPromptSubmit` — Phase 8 patch-if-absent only; adds the scaffold-check hook entry when absent; never overwrites if present.
-  9. `~/.claude/agent-os-manifest.json` — global hash-manifest for skills and agents; written/updated by Phase 5 after all writes complete; upsert only (never removes entries for files not touched this run); created if absent.
-  10. `.claude/agent-os-manifest.json` — project hash-manifest for hooks; written/updated by Phase 5 after all writes complete; upsert only; created if absent.
-  11. `skills-manifest.json` (project root) — `release-version` field only; written/updated by Phase 10 check-and-write (if version differs from canonical); **never created if absent** (install path owns first creation); never modifies any other field.
+  2. `~/.claude/skills/<name>/scripts/<file>.ts` — scripts distribution tier; chmod +x applied after write
+  3. `~/.claude/agents/<name>.md`
+  4. `docs/context/connectors.md` — Phase 6 symlink only; never created as a regular file
+  5. `.claude/hooks/<name>.sh` (confirm-required per-hook)
+  6. `CLAUDE.md` — reference updates only (Phase 5 and Phase 11, user-approved)
+  7. `.claude/settings.json` — Phase 7 patch-if-absent of canonical fields only (`worktree.baseRef`, standard `Stop` hook); never overwrites an existing value, never touches user-owned fields.
+  8. `~/.claude/hooks/agent-os-scaffold-check.sh` — Phase 8 only; **exception to the general `~/.claude/hooks/` prohibition.** This is the single authorized global hook write. Decision recorded in T78.1b (S78).
+  9. `~/.claude/settings.json` `hooks.UserPromptSubmit` — Phase 8 patch-if-absent only; adds the scaffold-check hook entry when absent; never overwrites if present.
+  10. `~/.claude/agent-os-manifest.json` — global hash-manifest for skills, agents, and scripts; written/updated by Phase 5 after all writes complete; upsert only (never removes entries for files not touched this run); created if absent.
+  11. `.claude/agent-os-manifest.json` — project hash-manifest for hooks; written/updated by Phase 5 after all writes complete; upsert only; created if absent.
+  12. `skills-manifest.json` (project root) — `release-version` field only; written/updated by Phase 10 check-and-write (if version differs from canonical); **never created if absent** (install path owns first creation); never modifies any other field.
 - **Never overwrite user-owned `.claude/settings.json` fields** (`permissions`, allow/deny lists, `mcpServers`, custom hooks). The only permitted `.claude/settings.json` writes are Phase 7 patch-if-absent of canonical fields (`worktree.baseRef`, standard `Stop` hook) and Phase 8 patch-if-absent of `hooks.UserPromptSubmit`. Never write any path not in the enumerated list above.
 - **Never delete a file the user has not explicitly approved for removal.**
 - **`CLAUDE.md` is never written by this skill** except for approved rename-reference patches (Phase 5 and Phase 11). The legacy-format `[claude.md]` row is informational only — it never triggers a write, overwrite, or modification of `CLAUDE.md`.

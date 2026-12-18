@@ -10,6 +10,40 @@ When the user runs `/check-agent-os`, execute the following phases in order.
 
 ---
 
+## Phase 0: Runtime Prerequisites
+
+Runs before all other phases. FAIL rows in this phase count toward OVERALL.
+
+**0a. `bun` presence and version check**
+
+```bash
+bun_version=$(bun --version 2>/dev/null)
+```
+
+- If the command fails or returns empty: emit a FAIL row:
+  > `✗ bun: not installed — Agent OS scripts require bun ≥ 1.3.9. Install with: curl -fsSL https://bun.sh/install | bash  or  brew install oven-sh/bun/bun`
+  Count this as one fail row toward OVERALL.
+- If present: emit a PASS row: `✓ bun v<version>`
+- If the version is below 1.3.9 (the tested floor): emit a FAIL row with the same install hint.
+
+**0b. Script presence and version check**
+
+For each entry in `skills-manifest.json "scripts"` (all skills, all paths):
+
+1. Check that the script exists at `~/.claude/skills/<skill>/<path>` and is executable.
+2. Run `~/.claude/skills/<skill>/<path> --version || true` and parse the `AGENTOS_RESULT` output for the `version` field.
+3. Compare the declared version against the manifest pin.
+
+For each gap, emit a FAIL row:
+> `✗ <skill>/<script>: missing or not executable — run /update-agent-os`
+> `✗ <skill>/<script>: version mismatch (installed: X.Y.Z, required: A.B.C) — run /update-agent-os`
+
+Each gap is one fail row.
+
+Note: record the observed Claude Code version (from `claude --version`) in Phase 7 for G8 tracking.
+
+---
+
 ## Phase 1: Skill Install Check
 
 1. Resolve the canonical skill names using the same source chain as `/update-agent-os`:
