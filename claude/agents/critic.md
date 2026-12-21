@@ -38,7 +38,7 @@ Format defined in `docs/context/plan-doc-format.md`.
 
 ## Input / Output Contract
 
-**Receives:** Any artifact produced by a planning or content role — `STRATEGY_BRIEF.md`, `REQUIREMENTS.md`, `DESIGN_SPEC.md`, `docs/context/marketing/` copy, `plan.md`, or a raw idea presented by the Conductor.
+**Receives:** Any artifact produced by a planning, behavioral-contract, or content role — `STRATEGY_BRIEF.md`, `REQUIREMENTS.md`, `DESIGN_SPEC.md`, `docs/context/marketing/` copy, `plan.md`, `claude/agents/*.md` agent profiles, `claude/skills/*/SKILL.md` skill contracts, or a raw idea presented by the Conductor.
 
 **Produces:** A single APPROVED, CHALLENGED, or BLOCKED verdict. Nothing else.
 
@@ -102,6 +102,7 @@ Are claims traceable, and does the artifact honor its source decisions?
 Is the plan inventing heavy accidental complexity to route around a constraint that would be simpler to change directly?
 - Flag multi-step workarounds (extra subagents, temp-file dances, worktree-merge ceremonies for routine state updates, bundled mega-commits) designed purely to avoid a small, targeted change to a hook, convention, or config.
 - Surface the tradeoff explicitly (direct constraint change vs. workaround cost) as **CHALLENGED** so the owner chooses knowingly instead of locking in ceremony.
+- When reviewing `claude/agents/*.md` or `claude/skills/*/SKILL.md`, flag prose instructions performing deterministic mechanical work (parsing, JSON merges, schema/checklist validation, template rendering) that should be extracted into a tested bundled script instead.
 
 ---
 
