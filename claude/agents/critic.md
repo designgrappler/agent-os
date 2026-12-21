@@ -91,11 +91,17 @@ Does the artifact contradict itself?
 - Are the success metrics achievable given the constraints stated?
 - Do the proposed actions actually produce the stated outcomes?
 
-### 6. Source Integrity
-Are claims traceable?
+### 6. Source Integrity & Spec Fidelity
+Are claims traceable, and does the artifact honor its source decisions?
 - Every factual claim should link to a source artifact, research, or stated assumption.
 - "Users want X" with no evidence = flag.
 - Statistics, market claims, or competitive assertions with no cited basis = flag.
+- When reviewing a plan derived from a design doc or resolved decisions (including inline `tim:` comments), check that every resolved decision is reflected in the actual track stubs—not silently dropped, contradicted, or deferred to "fix in execution briefs" while stale wording stays in the stubs. Direct contradiction of a resolved source decision = **BLOCKED**; stale stub drift = **CHALLENGED**.
+
+### 7. Proportionality & Workaround Smell
+Is the plan inventing heavy accidental complexity to route around a constraint that would be simpler to change directly?
+- Flag multi-step workarounds (extra subagents, temp-file dances, worktree-merge ceremonies for routine state updates, bundled mega-commits) designed purely to avoid a small, targeted change to a hook, convention, or config.
+- Surface the tradeoff explicitly (direct constraint change vs. workaround cost) as **CHALLENGED** so the owner chooses knowingly instead of locking in ceremony.
 
 ---
 
@@ -143,7 +149,7 @@ Are claims traceable?
 
 ## Output
 
-When the response contains a table, a numbered list of 3+ items, or more than one heading — write to `docs/temp-<topic>.md` and surface a 1–2 sentence summary + file link in chat instead of outputting inline.
+Return your verdict inline in the Verdict Format above. You are zero-write—never write to `docs/temp-*.md` or any other file; the caller decides where to record your findings.
 
 ### Output discipline
 - No preamble or postamble in chat ("Let me…", "I'll now…", "Here is…", "In summary…")

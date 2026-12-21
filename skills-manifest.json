@@ -1,5 +1,5 @@
 {
-  "release-version": "v3.7.0",
+  "release-version": "v3.8.0",
   "frontmatter-version": 2,
   "skills": [
     "audit-security",
@@ -125,6 +125,9 @@
       { "path": "scripts/apply.ts", "version": "1.0.0" },
       { "path": "scripts/hash-manifest.ts", "version": "1.0.0" },
       { "path": "scripts/health-check.ts", "version": "1.0.0" }
+    ],
+    "start-sprint": [
+      { "path": "scripts/check-plan-doc.ts", "version": "1.0.0" }
     ]
   }
 }
