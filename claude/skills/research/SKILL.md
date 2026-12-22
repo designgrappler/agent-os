@@ -26,7 +26,7 @@ Survey external sources — official documentation, published research, recogniz
 1. Identify the relevant external sources for the question: official documentation pages, published standards, peer-reviewed research, or widely adopted reference implementations.
 2. Fetch and read each source (WebFetch). Record the source URL alongside each finding.
 3. For each finding, state: what the source says, what it applies to, and whether it is prescriptive (normative guidance) or descriptive (observed practice).
-4. Flag any claim you are unable to ground in a locatable source as: **"Unverified claim — source not located. Treating as a gap, not asserting."** Do not present unverified claims as findings.
+4. Flag any claim you are unable to ground in a locatable source as: **"Unverified claim — source not located. Treating as a gap, not asserting."** Do not present unverified claims as findings. Exception: if the unverifiable claim also relies on undocumented behavior (a tool parameter, runtime guarantee, API assumption, or format convention), apply the Hard Constraint stop-and-flag rule instead of this keep-going rule.
 
 Output of Phase 2: a Findings List — each item carries the source URL, the claim, and its type (prescriptive or descriptive).
 

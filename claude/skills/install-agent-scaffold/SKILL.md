@@ -1,10 +1,10 @@
 ---
 name: install-agent-scaffold
-description: Bootstraps a new project with the Agent OS structure, or onboards an existing project into Agent OS. Mode is detected automatically based on whether Agent OS is already present.
+description: Bootstraps a new project with the Agent OS structure, or onboards an existing project into Agent OS. Mode is detected at Step 1: existing-project path runs when CLAUDE.md contains Agent OS content, or when existing-code signals are detected and the user confirms the project is not a distribution repo; new-project path runs otherwise.
 allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/verify-install.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/resolve-release-version.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/register-project.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/install-session-hook.ts" *) Bash("${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-settings.ts" *) Bash("${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/patch-gitignore.ts" *)
 ---
 # Install Agent Scaffold
-Handles both new-project bootstrapping and existing-project onboarding in a single skill. Mode is detected at Step 1 based on whether `CLAUDE.md` with Agent OS content is present. Each mode path is fully self-contained.
+Handles both new-project bootstrapping and existing-project onboarding in a single skill. Mode is detected at Step 1 based on whether the project has an existing Agent OS initialization or existing-code signals. Each mode path is fully self-contained.
 
 ---
 
@@ -40,7 +40,7 @@ For each script, run `--version` and verify the major matches the required major
 
 - Any change that adds, removes, or renames a **canonical** field in the `.claude/settings.json` template (section 4g above), or adds/removes a scaffold-generated canonical file, MUST be reflected in `update-agent-os/SKILL.md` so the install and update paths stay in sync — and vice versa.
 - **Scripts distribution tier**: `update-agent-os` installs the `scripts` manifest tier; `install-agent-scaffold` verifies it via `verify-install.ts --preflight`. Any script added, removed, or renamed in `skills-manifest.json "scripts"` must be reflected in both skills.
-- **Shared scripts ownership**: `update-agent-os` owns `patch-settings.ts` and `patch-gitignore.ts`. This skill calls them via the cross-skill path (`${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/`). If the G6 permission gap is confirmed, both skills carry byte-identical copies under a parity test.
+- **Shared scripts ownership**: `update-agent-os` owns `patch-settings.ts` and `patch-gitignore.ts`. This skill calls them via the cross-skill path (`${CLAUDE_SKILL_DIR}/../update-agent-os/scripts/`). If a filesystem permission gap prevents the cross-skill path from resolving (tracked as a backlog item), both skills carry byte-identical copies under a parity test.
 - **Protected-path guard**: the `assertNotProtected` list in every script mirrors `CLAUDE.md §Hooks`. Any change to the protected-path list requires the same change in every script.
 - **Hash manifest files** (`~/.claude/agent-os-manifest.json` for global skills/agents; `.claude/agent-os-manifest.json` for project hooks) are written exclusively by `update-agent-os` Phase 5. This scaffold does not write to the manifest directly — global skills and agents are installed by `/update-agent-os`, which records the base hash at that time. This note satisfies the coupled-file contract acknowledgement that both files reference the manifest write targets.
 - **QA directive:** when either `install-agent-scaffold/SKILL.md` or `update-agent-os/SKILL.md` is in a track's scope, the reviewer must open the coupled file and confirm it needs no matching change. Changing one without a recorded decision on the other is a review failure.
@@ -50,8 +50,9 @@ For each script, run `--version` and verify the major matches the required major
 ## Mode Detection
 
 At **Step 1**, detection is automatic:
-- **Existing project detected** (`INITIALIZED`) → jump to the **Existing Project Path** section below.
-- **No existing Agent OS** → continue with the **New Project Path** (Steps 0–6).
+- **CLAUDE.md with `## Orchestrator Behavior`** (`INITIALIZED`) → jump to the **Existing Project Path** section below.
+- **Existing-code signals detected and user confirms not a distribution repo** → jump to the **Existing Project Path** section below.
+- **No signals** → continue with the **New Project Path** (Steps 0–7).
 
 ---
 
@@ -731,7 +732,7 @@ Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `m
 
 # Existing Project Path
 
-Reached when Step 1 detects `INITIALIZED`. This path onboards a project that already has files and history into Agent OS, without overwriting anything without explicit approval.
+Reached when Step 1 detects `INITIALIZED`, or when Step 1's existing-code probe fires and the user confirms the project is not a distribution repo. This path onboards a project that already has files and history into Agent OS, without overwriting anything without explicit approval.
 
 ## EP Phase 0: Git Detection
 
@@ -992,7 +993,7 @@ Delegate to `patch-settings.ts` (owned by `update-agent-os`) via the cross-skill
 
 Pass `--no-worktree` when `GIT_PRESENT=false`. Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop.
 
-**Canonical field patch (when `GIT_PRESENT=true`):** After merge or create, check whether `worktree.baseRef` is present in the resulting file. If absent, add it — this is handled by the script automatically.
+**Canonical field patch (when `GIT_PRESENT=true`):** After merge or create, `worktree.baseRef` is added automatically by the script if absent.
 
 ### EP 4g-b. Connectors symlink
 
@@ -1030,6 +1031,7 @@ Parse `AGENTOS_RESULT` from stdout. Skip if `GIT_PRESENT=false`.
 **Files created:** [list]
 **Files updated:** [list, or "None"]
 **Skipped (no changes needed):** [list]
+**docs/context/product.md end-state:** [created (filled) | created (skeleton — needs fill) | already existed (untouched)]
 
 **Existing docs migrated:**
 [list of original path → docs/context/X.md, or "None"]
@@ -1050,7 +1052,7 @@ Parse `AGENTOS_RESULT` from stdout. Skip if `GIT_PRESENT=false`.
 
 ## EP Phase 6 — Register project
 
-**7a — Write registry entry**
+**EP 6a — Write registry entry**
 
 Delegate to `register-project.ts`:
 
@@ -1068,7 +1070,7 @@ Delegate to `register-project.ts`:
 
 Parse `AGENTOS_RESULT` from stdout. On non-zero exit or `AGENTOS_ERROR`: show `message` and `hint`, stop. If `result.already_present === true`: skip silently (project already registered).
 
-**7b — Install global SessionStart hook (idempotent)**
+**EP 6b — Install global SessionStart hook (idempotent)**
 
 Delegate to `install-session-hook.ts`:
 

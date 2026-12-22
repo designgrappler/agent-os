@@ -17,7 +17,6 @@ Surveys recent AI industry developments across two focus areas and writes a stru
 | Source | Fetch URL | Notes |
 |---|---|---|
 | GitHub Trending (agent/MCP/LLM topics) | `https://github.com/trending?since=weekly&spoken_language_code=en` | Filter by keyword in results |
-| arXiv cs.AI recent submissions | `https://arxiv.org/list/cs.AI/recent` | Scan titles/abstracts for agent, orchestration, tool-use |
 | Hacker News front page | `https://news.ycombinator.com/` | Keyword scan: agent, orchestration, MCP, tool-use |
 | Anthropic Claude Code CHANGELOG | `https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md` | Canonical release notes |
 | Simon Willison's blog — agents tag | `https://simonwillison.net/tags/agents/` | High-signal commentary on agent tooling |
@@ -103,7 +102,7 @@ A finding may not carry more than one tag. Choose the most specific match.
 
 Assemble the brief in this exact section order:
 
-1. **Summary** — one paragraph: date range surveyed, sources count (total fetched, total returning signal), run timestamp (ISO-8601).
+1. **Summary** — one paragraph: date range surveyed, sources count (total fetched, total returning signal), run timestamp in the exact parseable format `Run timestamp: <ISO-8601>` (this prefix is required — Phase 0 parses this exact line to determine brief age).
 2. **Agent Orchestration Findings** — one bullet per finding, format per example entry above.
 3. **Frontend/Design Findings** — one bullet per finding, same format.
 4. **Agent-OS Implications** — prose + bullets: what do these findings mean specifically for agent-os? Flag new patterns, deprecated approaches, capability gaps. Do not repeat findings — interpret them.
@@ -153,7 +152,7 @@ If no `[backlog-candidate]` findings exist in this run, skip this phase silently
 
 ## Confirm
 
-After completing all phases, emit the Phase 3 confirmation line and a brief Phase 4 status note. No other output to chat.
+After completing all phases, emit the Phase 3 confirmation line and a brief Phase 4 status note. No other output to chat beyond these: the Phase 0 staleness-skip message (if applicable), the Phase 4 deferred-candidates list (if backlog is locked), and the Phase 5 cron-renewed line.
 
 ---
 
@@ -178,7 +177,7 @@ This phase always runs regardless of whether the survey ran (i.e., runs after a 
 - **Write-only to two targets.** This skill writes only to `docs/context/industry-brief.md` (Phase 3) and `docs/backlog.md` (Phase 4, if not blocked). Do not modify any other file — no lifecycle skills, no agents, no other context files.
 - **Overwrite-only on brief.** `docs/context/industry-brief.md` is always fully overwritten each run. Never append partial findings to it mid-run.
 - **Append-only on backlog.** `docs/backlog.md` is append-only under `## AI Industry Signals`. Never rewrite existing backlog content.
-- **Sprint-open trigger and backlog promotion workflow are owned by T87.3.** Do not implement scheduling, sprint-open checks, or `B<n>` auto-promotion here.
+- **Sprint-open trigger and backlog promotion workflow are owned by T87.3.** Do not implement sprint-open checks or `B<n>` auto-promotion here. (Scheduling via CronCreate is owned by Phase 5 of this skill.)
 - **No brief body in chat.** Phase 3 content goes to the file only. Confirm line only in chat.
 
 ---

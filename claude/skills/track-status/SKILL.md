@@ -22,13 +22,13 @@ Stop. Do not continue.
 
 ### Step 3 — Per-track activity lookup
 
-For each open track (status is not DONE, MERGED, or DEFERRED), run:
+For each open track (status is not DONE, MERGED, DEFERRED, or DROPPED), run:
 
 ```bash
 git log --oneline --grep "T<id>" -10
 ```
 
-where `<id>` is the track number extracted from the track entry (e.g. for `T85.3`, run `git log --oneline --grep "T85.3" -10`).
+where `<id>` is the track number extracted from the track entry (e.g. for `T85.3`, run `git log --oneline --grep "T85\.3" -10`).
 
 Capture the most recent matching commit message and its timestamp. If no commits match, mark activity as `(no commits found)`.
 
@@ -44,7 +44,7 @@ Goal: <sprint goal from plan.md>
 
 | Track | Description | Status | Last Activity | Next Steps |
 |-------|-------------|--------|---------------|------------|
-| T<id> | <task name> | <status> | <most recent commit msg, truncated to ~60 chars> or (no activity) | <next steps from exit record or —> |
+| T<id> | <task name> | <status> | <most recent commit msg, truncated to ~60 chars> or (no commits found) | <next steps from exit record or —> |
 ```
 
 **Field rules:**

@@ -55,6 +55,7 @@ Append the following section to `docs/temp-sprint<N>-plan.md`:
 - Date run: <YYYY-MM-DD>
 - Files updated: <list each PRP and foundational file edited>
 - No drift found: <list each in-scope file that required no change>
+- Errors: <list of pages with no PRP found, or "none">
 ```
 
 This heading is a cross-track contract and must be written exactly as `## /sync-guidance — S<N>`. The close-sprint pre-flight check scans for it.
@@ -68,7 +69,7 @@ On successful completion, append one line to `docs/context/skill-receipts.jsonl`
 ```
 
 - `timestamp`: current ISO-8601 datetime.
-- `sprint`: read from the current sprint plan doc (match `## Current Sprint: S<N>`); if not found use `"unknown"`.
+- `sprint`: read from `docs/context/plan.md` (match `## Current Sprint: S<N>` and extract N); if not found use `"unknown"`.
 - `version`: read `release-version` from `skills-manifest.json`; if not found use `"unknown"`.
 
 ## Ownership

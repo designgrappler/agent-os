@@ -18,7 +18,7 @@ Checks written output against a provided brief. Returns a numbered gap list of w
 
 1. Read the output file in full.
 2. Read the brief in full.
-3. For each element of the brief (audience, purpose, structure, tone, content requirements), check whether the output satisfies it.
+3. For each element of the brief (audience, purpose, output format, subject matter, structure, tone, content requirements), check whether the output satisfies it.
 4. Produce a numbered gap list. Each item must state:
    - The specific issue (what is wrong or missing)
    - Which brief criterion it violates (quote the relevant brief language)

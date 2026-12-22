@@ -94,7 +94,7 @@ If `result.registryRewritten === true`: print `Stale registry detected: gastownh
 Set `SESSION_VERSION` = `result.sessionVersion`, `CANONICAL_VERSION` = `result.canonicalVersion`.
 
 **Active session comparison** (runs after fetch when `SESSION_VERSION` is non-null):
-3. Compare `SESSION_VERSION` to `CANONICAL_VERSION`:
+- Compare `SESSION_VERSION` to `CANONICAL_VERSION`:
    - If they are **identical**: proceed normally.
    - If they **differ**: surface the message below and halt at Phase 5 pending user confirmation:
      > "Active session detected at **<stamped-version>**. Applying canonical **<canonical-version>** will update the skills for the next session. Proceed with update now, or cancel to update at next session start?"
@@ -422,7 +422,7 @@ If `CLAUDE.md` is absent: print `No CLAUDE.md in working directory — skipping 
 - Any change to how this skill treats a **canonical** field or file MUST be reflected in `install-agent-scaffold/SKILL.md`, and vice versa, so install and update stay in sync.
 - **Settings.json note:** this skill **patches canonical fields into `.claude/settings.json` only when they are absent** (`worktree.baseRef`, the standard `Stop` hook — see the patch-if-absent step) and **never overwrites user-owned fields** (`permissions`, allow/deny lists, `mcpServers`, custom hooks). The canonical tier is supplied once by `install-agent-scaffold`; this skill only adds a missing canonical default. Do not extend this skill to write or overwrite any user-owned field without an approved safety review.
 - **Scripts tier:** `patch-settings.ts` and `patch-gitignore.ts` are shared with `install-agent-scaffold` (owned by this skill, called cross-skill from `install-agent-scaffold`). Any change to their CLI interface (flag names, result fields, exit codes) requires updating both SKILL.md files. Version the script and bump the required-major in both Scripts tables when the interface changes in a breaking way.
-- **Scripts distribution:** `skills-manifest.json` `scripts` entries for all three first-batch skills are authoritative for the update/install path. Any script added to or removed from a skill's `scripts/` directory MUST have a matching entry added or removed in `skills-manifest.json`.
+- **Scripts distribution:** `skills-manifest.json` `scripts` entries for all four first-batch skills are authoritative for the update/install path. Any script added to or removed from a skill's `scripts/` directory MUST have a matching entry added or removed in `skills-manifest.json`.
 - **Protected-path guard:** the `assertNotProtected` list in every write-capable script mirrors `CLAUDE.md §Hooks`. Any change to the protected-path list requires the same change in every script. Every write-capable script carries both the guard function and a corresponding exit-3 or presence test in its test suite.
 - **QA directive:** when either `update-agent-os/SKILL.md` or `install-agent-scaffold/SKILL.md` is in a track's scope, the reviewer must open the coupled file and confirm it needs no matching change. Changing one without a recorded decision on the other is a review failure.
 

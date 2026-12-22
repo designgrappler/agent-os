@@ -1,19 +1,19 @@
 ---
 name: create-agent
-description: Creates a net-new, routable agent — a canonical agent file at ~/.claude/agents/<role>.md plus a persona overlay in ~/.claude/user-prefs.md — for a role not in the 14-agent canonical set.
+description: Creates a net-new, routable agent — a canonical agent file at ~/.claude/agents/<role>.md plus a persona overlay in ~/.claude/user-prefs.md — for a role not in the 16-agent canonical set.
 whenToUse: When the user wants a new specialist agent that does not exist in the canonical roster (e.g. "social media expert", "legal reviewer", "data scientist"). Creates a real agent file Claude Code can route to by name, and records the agent's persona (name, personality, context). Not for customizing an existing canonical agent — use the persona overlay directly for those.
 ---
 
 ## Purpose
 
-This skill has two jobs in one flow, both for a **net-new** role that is not one of the 14 canonical agents:
+This skill has two jobs in one flow, both for a **net-new** role that is not one of the 16 canonical agents:
 
 1. **Create the canonical agent file** at `~/.claude/agents/<role>.md` — the structural definition of what the agent is and how it behaves. Because it mirrors the canonical agent structure (frontmatter + standard behavioral sections), Claude Code's native subagent discovery makes it routable by its frontmatter `name` with no orchestrator or canonical-mapping change.
 2. **Write the persona overlay** to `~/.claude/user-prefs.md` under `## <role-key>` — the agent's name, tone, and project context.
 
 The two are complementary and are written in the same run: the agent file defines behavior; the persona overlay personalizes it.
 
-> **Customizing an existing canonical agent?** Stop. This skill is for net-new roles only. To rename or re-tone one of the 14 canonical agents, add a persona overlay to `~/.claude/user-prefs.md` under that role's key directly.
+> **Customizing an existing canonical agent?** Stop. This skill is for net-new roles only. To rename or re-tone one of the 16 canonical agents, add a persona overlay to `~/.claude/user-prefs.md` under that role's key directly.
 
 ---
 
@@ -35,10 +35,10 @@ Ask the user for the following. Wait for all answers before continuing.
 
 Reject and re-prompt if any of these fail:
 
-1. **Not canonical.** The role key must NOT be one of the 14 canonical roles:
+1. **Not canonical.** The role key must NOT be one of the 16 canonical roles (mirrors `skills-manifest.json` `agents[]` — keep in sync):
 
    ```
-   backend, critic, database, designer, frontend, marketing, mobile, ops, pm, qa, strategist, technical, user-researcher, writer
+   android, backend, critic, database, designer, frontend, ios, marketing, mobile, ops, pm, qa, strategist, technical, user-researcher, writer
    ```
 
    If it matches one of these, stop and reply:
@@ -163,7 +163,7 @@ Do not create a separate sub-plan document. The shared plan doc is the single pl
 
 **Receives:** Task brief from the orchestrator or specialist (includes any relevant spec reference and Execution Files list).
 
-**Produces:** Modified files within declared scope + a Sign-Off report. The Critic reviews your output.
+**Produces:** Modified files within declared scope + a Sign-Off report. QA reviews your output.
 
 ---
 

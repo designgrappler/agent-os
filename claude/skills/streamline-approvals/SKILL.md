@@ -1,6 +1,7 @@
 ---
 name: streamline-approvals
 description: Scans recent Claude Code transcripts, identifies common read-only tool calls, and writes an optimized allowlist to `~/.claude/settings.json` (global) to reduce permission prompts across all projects.
+whenToUse: When permission prompts are slowing down development and you want to pre-approve common read-only tool calls. Run periodically as your usage patterns evolve.
 ---
 # Streamline Approvals
 Scans recent Claude Code transcripts, identifies common read-only tool calls, and writes an optimized allowlist to `~/.claude/settings.json` (global) to reduce permission prompts across all projects. Focuses exclusively on read-only operations — nothing that writes, deletes, pushes, or installs.
@@ -121,6 +122,13 @@ Show the prioritized list as a markdown table before writing anything, with a ti
 | 3 | `Bash(curl -s *)` | 12 | New suggestion | API reads |
 
 ### Step 9 — Merge into `~/.claude/settings.json`
+
+**Confirmation gate:** Before writing anything, ask:
+```
+Proceed with merging [N] patterns into ~/.claude/settings.json? (yes / no)
+```
+Wait for explicit "yes" before writing. If no, stop.
+
 Create the file if it doesn't exist. Preserve existing keys and `permissions.allow` entries; de-duplicate; don't remove anything; don't touch `permissions.deny` or `permissions.ask` or any other field.
 
 ### Step 9a — Compound Script Extraction

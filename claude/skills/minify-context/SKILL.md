@@ -1,6 +1,7 @@
 ---
 name: minify-context
 description: Compresses verbose active context files into token-efficient form without losing meaning. Includes opt-in memory compression target governed by the R3 per-category taxonomy.
+whenToUse: When context files (plan.md, tracks.md, product.md) have grown verbose through edits and are slowing agent responses, or when memory files need compression. Invoke at sprint end after clean-context, or any time context feels heavy.
 ---
 # Minify Context
 Compresses verbose active context files into token-efficient form without losing meaning. Distinct from `clean-context` (which archives completed items) — this skill compresses *active* content that has grown wordy.
@@ -132,9 +133,9 @@ Protocol rules, agent definitions, CLAUDE.md content, architecture invariants.
 ### NARRATIVE_CONTEXT — 8:1 to ∞
 Historical narrative, sprint retrospectives, meeting notes, contextual background that is not actively referenced.
 
-**Compress:** strip to a single sentence summary, or excise entirely.
+**Compress:** strip to a single sentence summary. Never excise content entirely — that violates the preserve-first Hard Constraint above.
 
-**Move to archive:** if the narrative has historical value (e.g. explains a key architectural decision), move the detailed content to `docs/archive/` before stripping.
+**Do not move to archive:** moving content to docs/archive/ is clean-context's job, not minify-context's. If the narrative has historical value, preserve a one-sentence summary in-place.
 
 ---
 
@@ -153,6 +154,7 @@ and continue cleanly.
 | `feedback_*.md` | FEEDBACK_RULES | 2:1 max — preserve imperative phrasing + canonical example + source |
 | `reference_*.md` | REFERENCE_DOCS | 1.1:1 — preserve all concrete details and file paths |
 | `project_*.md` | TRANSACTIONAL_STATE (if sprint archived) or REFERENCE_DOCS (if sprint active) | 4:1–6:1 or 1.1:1 accordingly |
+| `MEMORY.md` (index file) | Special — index lines only | Compress to canonical one-line hook form; see MEMORY.md index compression below |
 | No matching prefix | PROTOCOL_CANON | 1:1 — do not compress; flag for manual review |
 
 **`project_*.md` sprint-archive test:** a sprint is considered archived if it appears in `docs/context/plan.md`'s `## Completed Sprint:` sections OR in `docs/archive/plan-docs/`. If the sprint is still active (appears in `## Current Sprint:`), treat the file as REFERENCE_DOCS (1.1:1) to preserve current state.
@@ -177,4 +179,3 @@ and continue cleanly.
 - [ ] All specifics (names, commands, file paths, values, dates) present in compressed output.
 - [ ] No memory entries removed (memory target only).
 - [ ] Absent memory directory handled gracefully with skip message (memory target only).
-- [ ] Gemini-side `skills/minify-context/SKILL.md` mirrors these changes.

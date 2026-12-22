@@ -47,7 +47,7 @@ Before rendering any preview, scan `WHAT_HAPPENED` and `CONTEXT` for secret-shap
 
 | Pattern | Description |
 |---|---|
-| `[A-Z][A-Z0-9_]{3,}=\S+` | Env-var assignment (e.g. `SECRET_KEY=abc123`) |
+| `[A-Z][A-Z0-9_]{3,}=\S{16,}` | Env-var assignment with a long value (≥16 non-space chars — filters short human-readable values like `NODE_ENV=production`) |
 | `Bearer\s+\S+` | Authorization header token |
 | `sk-[A-Za-z0-9]{16,}` | OpenAI-style secret key |
 | `ghp_[A-Za-z0-9]{16,}` | GitHub personal access token |
@@ -105,9 +105,12 @@ Submit, edit, or cancel?
    The "feedback" label does not exist on designgrappler/agent-os. Ask the repo owner to create it, then re-run /submit-agent-os-feedback.
    ```
 
-2. **Submit:** Run:
+2. **Submit:** Write the issue body to a temp file, then run:
    ```
-   gh issue create --repo designgrappler/agent-os --title "<title>" --body "<body>" --label feedback
+   BODY_FILE=$(mktemp /tmp/agent-os-feedback-XXXXXX.md)
+   printf '%s' "<body>" > "$BODY_FILE"
+   gh issue create --repo designgrappler/agent-os --title "<title>" --body-file "$BODY_FILE" --label feedback
+   rm -f "$BODY_FILE"
    ```
    Capture the resulting issue URL. Display it to the user:
    ```

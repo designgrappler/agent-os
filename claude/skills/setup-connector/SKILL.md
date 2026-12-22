@@ -60,6 +60,7 @@ If the file does not exist:
 Stop.
 
 Set `CONNECTOR_FILE = docs/context/connectors/<name>.md`.
+Set `PROJECT_ROOT = "${CLAUDE_PROJECT_DIR:-$(pwd)}"`.
 
 ---
 
@@ -105,6 +106,7 @@ Services:
 
 This will register [N] MCP server entries in ~/.claude.json.
 Existing entries for these servers will be replaced.
+[If any service is a Google Workspace service: "A SessionStart hook will also be installed to clear the Google MCP auth cache on each session start."]
 
 Proceed? (yes / no)
 ```
@@ -113,7 +115,7 @@ Wait for confirmation. If no, stop.
 
 ---
 
-## Step 5b — Add SessionStart cache-clear hook (Google Workspace only)
+## Step 5 — Add SessionStart cache-clear hook (Google Workspace only)
 
 If any service in `SERVICES` is a Google Workspace service, install the Google MCP auth-cache-clear SessionStart hook:
 
@@ -179,16 +181,16 @@ Parse `AGENTOS_RESULT`:
 Services added:
   ✓ [list each service from REGISTERED]
 
-Next step: authenticate with Google.
+Next step: authenticate each service.
 
-**Claude Code CLI:** Run `/mcp` and complete the OAuth flow for each service.
+**Claude Code CLI:** Run `/mcp` and complete the auth flow for each service (e.g. OAuth or API-key entry per connector type).
 
 **VS Code extension:** Open an external terminal and run:
   claude mcp login <server-name>
-for each service (e.g. `claude mcp login gmail`, `claude mcp login google-drive`).
+for each service.
 
-You'll be redirected to Google sign-in once per service.
-Re-authentication is required each session (the session-start hook clears auth cache on startup).
+[Google Workspace only: You'll be redirected to Google sign-in once per service. Re-authentication is required each session (the session-start hook clears auth cache on startup).]
+
 Verify with: `claude mcp list`
 
 Config file: docs/context/connectors/<name>.md

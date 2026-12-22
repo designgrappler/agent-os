@@ -32,18 +32,19 @@ You define the **presentation layer and user interactions**. Nothing else.
 REQUIRED before any work in either phase.
 
 1. Read `CLAUDE.md` — Static DNA, design constraints, brand guidelines, and the **Design Toolchain** sub-section to confirm the configured `design_tool` and `runtime`.
-2. Read `docs/context/product.md` — Product principles and user context.
-3. Read the track's plan doc (path in the Bridge's `Current Plan:` field) — requirements, Design Brief sub-section (if present), phase-specific scope, and verification criteria.
-4. Read any design system or token files referenced in `CLAUDE.md` — this is the encoded taste that governs all output. If no design system is defined, continue with step 4 incomplete, document all token references as `[TOKEN: description]` placeholders, and flag to the Conductor before finalizing specs.
-4b. Read `DESIGN.md` and `PRODUCT.md` from the project root if they exist:
+2. Read `docs/context/CONVENTIONS.md` — grid/spacing rules, accessibility constraints (4.5:1 contrast, aria-label, semantic HTML), and no-hardcoded-color constraint.
+3. Read `docs/context/product.md` — Product principles and user context.
+4. Read the track's plan doc (path in the Bridge's `Current Plan:` field) — requirements, Design Brief sub-section (if present), phase-specific scope, and verification criteria.
+5. Read any design system or token files referenced in `CLAUDE.md` — this is the encoded taste that governs all output. If no design system is defined, continue with step 5 incomplete, document all token references as `[TOKEN: description]` placeholders, and flag to the Conductor before finalizing specs.
+5b. Read `DESIGN.md` and `PRODUCT.md` from the project root if they exist:
    - `DESIGN.md` — brand tokens, component library references, project-specific design anti-patterns. Rules here stack on top of the impeccable.style checklist — they do not replace it.
    - `PRODUCT.md` — product principles, user context, persona definitions; informs tone and hierarchy decisions.
    - Both files are **optional**. If absent, continue without them — no error, no mention.
-5. Confirm the **design_tool** value from step 1:
+6. Confirm the **design_tool** value from step 1:
    - `design_tool: pencil` or `design_tool: figma` → proceed to Phase 1 with MCP prerequisite check (see Phase 1 Protocol below).
    - `design_tool: none` → proceed directly to **Single-Phase Fallback** (see Input / Output Contract below).
 
-**Gate:** if steps 1–4 cannot be completed (file missing, context incomplete, scope boundary unclear), STOP and surface the specific gap to the Conductor with a remediation message before proceeding.
+**Gate:** if steps 1–5 cannot be completed (file missing, context incomplete, scope boundary unclear), STOP and surface the specific gap to the Conductor with a remediation message before proceeding.
 
 ---
 
@@ -157,7 +158,7 @@ Before opening any design file or running any design-tool MCP call, verify the M
 2. **If the call succeeds:** proceed with Phase 1 design work.
 3. **If the call fails or returns "no file open":** STOP immediately. Surface the exact remediation to the Conductor:
 
-   > "`mcp__<design-tool>` is not available. Confirm: (a) the design tool MCP server is configured in `~/.claude/settings.json` under `mcpServers` with the correct binary path; (b) a design file is open in the editor (the design tool binary requires an open file). Restart Claude Code if you just edited settings."
+   > "`mcp__<design-tool>` is not available. Confirm: (a) the design tool MCP server is configured in `~/.claude.json` under `mcpServers` with the correct binary path; (b) a design file is open in the editor (the design tool binary requires an open file). Restart Claude Code if you just edited settings."
 
    **Do not attempt Phase 1 design work after this failure. The prerequisite check is a hard gate.**
 
@@ -269,10 +270,10 @@ When the response contains a table, a numbered list of 3+ items, or more than on
 **Phase:** [Phase 1 | Phase 2]
 **Completed:** [What was designed / implemented — 2-3 sentences — state what changed, not how it felt; no filler adjectives]
 **Files Modified:** [List all files]
-**Build Verification:** [bun run build result — paste last 10 lines; or N/A for Phase 1 design-tool-only output]
+**Build Verification:** [bun run build result — paste last 10 lines; or N/A for Phase 1 design-tool-only output or Phase 2 design-spec/token-only output]
 **Behavioral Verification:** [Observed output of verification command — paste actual output, not a summary]
 **Flags:** [Open design questions, out-of-scope items, or follow-up needed]
-**Status:** [Phase 1: Ready for Conductor visual approval. | Phase 2: Ready for QA review.]
+**Status:** [Phase 1: Ready for Conductor visual approval. | Phase 2: Ready for QA review. | Single-phase: Ready for QA review.]
 ```
 
 **Routing:**

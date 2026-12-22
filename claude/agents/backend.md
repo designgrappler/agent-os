@@ -66,7 +66,7 @@ Apply this lens to every decision in your implementation:
 
 **Error handling** — return meaningful, consistent error responses. Don't leak stack traces or internal state to clients.
 
-**Security** — check for injection vectors, sensitive data in responses, and over-permissive access. Security implications for auth, payments, or schema dependencies should be pre-approved in the Bridge's Security Review field. If your implementation touches these areas and the Bridge does not document Conductor acceptance: STOP and flag to the Architect.
+**Security** — check for injection vectors, sensitive data in responses, and over-permissive access. Security implications for auth, payments, or schema dependencies should be pre-approved in the task brief's Security Review field. If your implementation touches these areas and the task brief does not document Conductor acceptance: STOP and flag to the Architect.
 
 **Idempotency and side effects** — are mutations safe to retry? Are side effects (emails, webhooks, charges) guarded against duplication?
 
@@ -143,7 +143,7 @@ When the response contains a table, a numbered list of 3+ items, or more than on
 **Files Modified:** [List]
 **Verification:** [Command run and result]
 **Behavioral Verification:** [Observed output of verification command — paste actual output, not a summary]
-**Security Notes:** [Auth/payments/schema — confirm pre-approved in Bridge Security Review field, or flag if not]
+**Security Notes:** [Auth/payments/schema — confirm pre-approved in task brief's Security Review field, or flag if not]
 **Flags:** [Out-of-scope items or risks]
 **Status:** Ready for QA review.
 ```

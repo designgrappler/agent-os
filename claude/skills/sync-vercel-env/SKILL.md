@@ -1,6 +1,7 @@
 ---
 name: sync-vercel-env
 description: Reads the local `.env` file, presents all keys found, lets you confirm an exclude list, then pushes the remaining keys to Vercel (Production + Preview) using the Vercel CLI.
+whenToUse: When you need to sync local .env variables to Vercel after adding or changing environment variables locally. Run before deploying to ensure Vercel has the latest values.
 ---
 # Sync Vercel Env
 Reads the local `.env` file, presents all keys found, lets you confirm an exclude list, then pushes the remaining keys to Vercel (Production + Preview) using the Vercel CLI. Safe by default — never pushes access tokens, local-only vars, or anything you exclude.
@@ -91,14 +92,19 @@ Wait for confirmation. If the user says no, stop.
 
 ## Step 4 — Push to Vercel
 
-For each key in the push list, run:
+For each key in the push list, read its value from `.env` and push via stdin — never log or echo the values in output:
 
 ```bash
-vercel env rm KEY_NAME production --yes 2>/dev/null; echo "VALUE" | vercel env add KEY_NAME production
-vercel env rm KEY_NAME preview --yes 2>/dev/null; echo "VALUE" | vercel env add KEY_NAME preview
+# For each KEY in push list:
+grep -m1 "^KEY=" .env | cut -d= -f2- | tr -d '\n' | vercel env add KEY production --force
+grep -m1 "^KEY=" .env | cut -d= -f2- | tr -d '\n' | vercel env add KEY preview --force
 ```
 
-Read each value from `.env` at push time — never log or echo the values in output.
+**Notes:**
+- `tr -d '\n'` strips the trailing newline that grep/cut add, preventing values stored with a `\n` suffix.
+- `--force` updates existing vars atomically without a separate `rm` step (avoids the non-atomic delete-then-add race).
+- Values containing `=` in the value portion are handled correctly by `cut -d= -f2-`.
+- Quoted values (e.g. `KEY="some value"`) are not stripped of quotes by this approach — if your .env uses quotes, strip them manually or note the limitation.
 
 Report progress as each key is pushed:
 ```
@@ -123,5 +129,5 @@ Excluded (not pushed):
   ✗ NODE_ENV, PORT, SUPABASE_ACCESS_TOKEN
 
 Next: trigger a Vercel redeploy for the new values to take effect.
-Run: git commit --allow-empty -m "chore: trigger redeploy" && git push
+Run: `vercel redeploy` or trigger a redeploy from the Vercel dashboard.
 ```

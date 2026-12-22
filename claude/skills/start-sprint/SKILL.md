@@ -36,7 +36,7 @@ Do not proceed with any further steps. If `CLAUDE.md` is present, continue norma
 Resolve the planning mode once and carry it through every subsequent step. Steps with no **Outcome mode:** sub-block behave identically in both modes.
 
 Sources, in order:
-1. If a `docs/temp-sprint*.md` plan doc already exists, read its header block (lines before the first `## ` heading). If the header contains the exact string `**Planning mode:** outcome`, the mode is `outcome`.
+1. If a `docs/temp-sprint*-plan.md` plan doc already exists, read its header block (lines before the first `## ` heading). If the header contains the exact string `**Planning mode:** outcome`, the mode is `outcome`.
 2. If no plan doc exists, ask once at intake: "Planning mode: `task` (default) or `outcome`?"
 
 Absent, blank, or any other value means `task`. This matches the `docs/context/plan-doc-format.md` marker definition and the exact string `block-mode-violation.sh` greps for.
@@ -78,7 +78,7 @@ Run /triage to surface prioritized backlog candidates and open GitHub issues.
 
 **Outcome mode:** Systemic-drift stop-and-fix items are restated as an operator outcome or placed in the Maintenance Lane (D5). They do not silently head the sprint.
 
-Check whether a temp plan doc already exists at `docs/temp-sprint*.md` (glob pattern). If one is found, read it and extract the sprint goal and track list from it. Then surface the plan doc to Tim for review before proceeding:
+Check whether a temp plan doc already exists at `docs/temp-sprint*-plan.md` (glob pattern). If one is found, read it and extract the sprint goal and track list from it. Then surface the plan doc to Tim for review before proceeding:
 
 > "Existing temp plan doc found. Plan doc ready for review:
 > - [docs/temp-sprint\<N>-plan.md](docs/temp-sprint\<N>-plan.md)
@@ -123,6 +123,8 @@ Write `docs/temp-sprint<N>-plan.md` with the orchestrator-owned top section:
 - Sequencing — dependency order across tracks
 - Sprint Close Conditions
 - Sentinel: `<!-- ORCHESTRATOR SECTION END — do not edit above this line -->`
+
+**Artifact naming convention (hard):** Every planning artifact for this sprint (plan doc, research spikes, sweep reports, interviews, evidence) must be named `docs/temp-sprint<N>-<descriptor>.md`, where `<descriptor>` is lowercase kebab-case. No other temp-file naming pattern is valid. Name dispatched agents' artifacts by this naming convention in the dispatch brief. A planning artifact with any other name is a dispatch defect: rename it before Step 1b (or before Step 1e for artifacts produced during Step 1d).
 
 Immediately after the sentinel, append one Element (c) stub per Tracks table row:
 
@@ -223,7 +225,23 @@ For each non-deterministic track, append `**Track type:** non-deterministic` to 
    **Blocked by:** PRP authoring task T<N>.0 (dispatch blocked until PRP exists and `**PRP approved:**` line is present)
    ```
 
+### Step 1a.3 — Critic Pass 1: top-section spec fidelity (pre-Step 1b)
+
+**Trigger:** Runs once after Step 1a (and Step 1a.1/1a.2 when they apply) has written the orchestrator-owned top section, and before Step 1b surfaces anything to Tim. Re-runs every time the top section is edited in response to Tim's Step 1b feedback, before the doc is re-surfaced.
+
+**Dispatch:** the `critic` agent, given (a) the orchestrator-owned top section (everything above the sentinel), (b) `docs/context/plan-doc-format.md` as the plan doc spec reference, and (c) any governing source artifacts the sprint draws from — specifically the referenced backlog items and/or design doc that the Outcome Statement and DoD were derived from. Including (c) allows Check 6 (Source Integrity & Spec Fidelity) to verify that no requirements were dropped or silently transformed when translating source material into the Outcome Statement and DoD criteria. Scope is limited to critic.md checks 1 (Constraint Alignment), 2 (Premise Check), 5 (Internal Consistency) and 6 (Source Integrity & Spec Fidelity). Checks 3, 4 and 7 do not run at Pass 1. The brief must state this restriction explicitly, because critic.md otherwise runs all 7 checks.
+
+**Verdicts:**
+- **APPROVED** — proceed to Step 1b.
+- **BLOCKED or CHALLENGED** — correct the top section in place, then re-run Pass 1 from scratch. Step 1b does not fire while either verdict stands.
+
+**3-attempt bound:** If the third Pass 1 attempt is still not APPROVED, or a finding can only be settled by Tim (e.g. a Check 2 challenge against Tim's own Outcome Statement), surface the doc at Step 1b with the remaining findings pasted inline under `> **Critic Pass 1 findings (unresolved):**`. Without this escape hatch the pre-gate loop could cycle forever or the orchestrator could rewrite Tim's objective without him.
+
+**Outcome-mode note:** Pass 1 runs before the Step 1b gate commit, so in-place corrections do not require a re-gate. Edits to the top section after the gate commit still follow the existing re-gate rule.
+
 ### Step 1b — Tim approval gate: draft plan review (hard stop)
+
+**Precondition:** Step 1a.3 (Critic Pass 1) returned APPROVED, or its bounded escalation path fired. Do not surface the draft plan doc otherwise.
 
 Surface the draft plan doc to Tim for review of the sprint structure before any domain agents are dispatched:
 
@@ -275,7 +293,7 @@ Run the research-spike trigger again on the derived track text, along with the H
 
 **Write to `docs/context/tracks.md`:** Write derived entries directly to `docs/context/tracks.md` in the Element (e1) shape from `docs/context/plan-doc-format.md` (`Sprint: S<N>`, `Serves:`, `Depends on:`, `Added: at-open — authorized-by: owner`). This is a direct allowlisted Edit, made after the Step 1b `plan.md` write (write order: `plan.md` first, then `tracks.md`). These entries feed the T94.3 script's `--tracks-path` and the Critic brief.
 
-Abort path: if Step 1e later hard-stops and Tim does not open the sprint, set these entries to DROPPED (`Dropped reason: sprint not opened`). Do not leave OPEN rows behind.
+Abort path: if Step 1e later hard-stops and Tim does not open the sprint, set these entries to DROPPED (`Dropped reason: appetite verdict (ABANDONED)`). Do not leave OPEN rows behind.
 
 **Commit** the stubs and the `tracks.md` entries before the next dispatch (required by `block-uncommitted-dispatch.sh`).
 
@@ -350,11 +368,11 @@ The planning-mode scope text and stub comment use the outcome-mode variant: "Exe
 - The Description opens with the justification sentence (how this track makes the `Serves:` item(s) pass).
 - If an agent reports "does not serve E<n>", the orchestrator drops or reroutes that track before reconciliation passes.
 
-### Step 1d.1 — Critic whole-plan cross-track pass
+### Step 1d.1 — Critic Pass 2: whole-plan pass
 
 **Trigger:** runs once, immediately after reconciliation passes (all stubs FILLED). This step runs before Step 1e regardless of track count.
 
-Dispatch the `critic` agent with the full contents of `docs/temp-sprint<N>-plan.md`. The critic's scope is cross-track consistency only — not stub content quality. Specifically, it checks:
+Dispatch the `critic` agent with the full contents of `docs/temp-sprint<N>-plan.md`. Run the full `critic.md` 7-check protocol. The dispatch brief must state: (a) the artifact is the full plan doc (above and below the sentinel), (b) all 7 checks apply, (c) the top section above the sentinel was frozen at the Step 1b gate commit — flag inconsistencies between the top section and stubs (they may be CHALLENGED) but do not propose rewriting the top section itself. The following are illustrative examples of findings the 7-check protocol surfaces in a plan doc:
 
 - Dependency/sequencing mismatches: a track listed as a reader of another track that is not gated on it in Sequencing
 - Duplicate file paths: the same file declared as a Key file in two or more tracks without an explicit ownership note
@@ -364,13 +382,13 @@ Dispatch the `critic` agent with the full contents of `docs/temp-sprint<N>-plan.
 Critic verdicts map to these outcomes:
 
 - **APPROVED** — no cross-track conflicts found. Proceed to Step 1e silently.
-- **CHALLENGED** — potential conflicts worth Tim's attention but not execution-blocking. Append the critic's findings as a `> **Critic findings:**` blockquote at the end of the plan doc (before the final section), then proceed to Step 1e. Tim sees the findings alongside the full plan.
+- **CHALLENGED** — requires stub re-fill; do not proceed to Step 1e. Identify the track(s) each finding names and re-dispatch those domain agents in planning mode with the critic findings in the brief. Each agent re-fills its own stub via targeted Edit. If a finding targets the orchestrator top section (Sequencing, Tracks table), fix that in place instead (outcome mode: above-sentinel changes after the gate commit require a re-gate). Then re-run post-dispatch reconciliation and Step 1d.1 from scratch. Bound: 3 Pass 2 cycles. If CHALLENGED persists after the third, surface the findings to Tim inline at Step 1e as a hard stop. The blockquote-append-and-proceed path is removed.
 - **BLOCKED** — fundamental conflict that would cause execution failure. Surface to Tim immediately as a hard stop before Step 1e:
   > "Critic gate: cross-track conflicts require resolution before Tim review. See findings below."
   > [paste BLOCKED findings inline]
-  Resolve the conflict (re-dispatch affected domain agents if stub content must change, or update the orchestrator top section if Sequencing or the Tracks table must change), then re-run Steps 1d.1 and 1e from scratch.
+  Resolve the conflict (re-dispatch affected domain agents if stub content must change, or update the orchestrator top section if Sequencing or the Tracks table must change), then re-run post-dispatch reconciliation and Steps 1d.1 and 1e from scratch.
 
-The critic does not fill stubs, edit the plan doc directly, or block on content quality within a single track's section — those are Tim's judgment at Step 1e.
+The critic does not fill stubs or edit the plan doc directly.
 
 **Outcome mode — Step 1d.1 pre-check script:** Before dispatching the Critic in outcome mode, run the T94.3 pre-check script:
 
@@ -388,7 +406,7 @@ Branch on `AGENTOS_RESULT.ok`:
 - `PRECHECK:WARN` lines are surfaced but do not block.
 - Exit 2 or higher is a stop. Surface the `AGENTOS_ERROR` and do not treat it as a check failure.
 
-The task-mode Step 1d.1 Critic checklist is unchanged.
+In task mode, Step 1d.1 does not call the check-plan-doc.ts pre-check script.
 
 **Outcome mode — Critic brief additions:** The Critic brief in outcome mode:
 - Removes the script-covered bullets (section-count mismatch, duplicate Key files).
@@ -428,7 +446,7 @@ If Tim's feedback changes scope for any domain, re-spawn those domain agents wit
 
 If any condition fails, run the existing Step 1e hard-stop text verbatim and name the condition that fired.
 
-Critic **CHALLENGED** escalates to the Tim gate in outcome mode. There is no silent proceed, because no later Tim review exists to see the findings.
+Critic **CHALLENGED** at Pass 2 is handled by stub re-fill in Step 1d.1. Condition (c) can only hold after a re-filled plan returns APPROVED. A CHALLENGED verdict that survives the 3-cycle bound escalates to the Tim gate.
 
 **D9 note:** Any sprint that edits `claude/**` trips both conditions (d) and (e). For Agent OS dogfood sprints, Step 1e will still fire for `claude/**` sprints. Before flipping the outcome-mode default, at least one dogfood sprint must run on a non-`claude/**` sprint or a downstream repo (Q4).
 

@@ -90,7 +90,7 @@ Re-run /audit-security after installing to get a complete code pattern scan.
 ```
 
 ### Step 5 — Agent OS Gate (skip if Agent OS not installed)
-If `CLAUDE.md` exists:
+If `CLAUDE.md` exists and contains Agent OS content (run: `grep -q "## Orchestrator Behavior" CLAUDE.md && echo "AGENT_OS_PRESENT" || echo "AGENT_OS_ABSENT"`; proceed only if `AGENT_OS_PRESENT`):
 - Read the security constraints declared there
 - Flag any findings that violate those constraints as **Critical** regardless of generic severity
 - If any Critical findings exist, write a blocked status to `tracks.md` before reporting
@@ -137,6 +137,12 @@ Always produce the full report, even if findings are empty.
 #### 🟡 Moderate
 [Same format — omit section if empty]
 
+#### 🔵 Low
+[Same format — omit section if empty]
+
+#### ⬜ Skipped Steps
+[List any SKIPPED steps with install hint — omit section if all steps ran]
+
 ---
 
 ### Agent OS Status
@@ -147,7 +153,8 @@ Always produce the full report, even if findings are empty.
 **Verdict rules:**
 - **BLOCKED** — any Critical finding
 - **REVIEW REQUIRED** — any High finding, no Critical
-- **CLEAR** — no Critical or High findings
+- **CLEAR** — no Critical or High findings, and all required steps completed
+- **CLEAR (incomplete)** — no Critical or High findings, but one or more steps were SKIPPED; rerun after installing missing tools for a complete audit
 
 ## Trigger
 Run `/audit-security` at any time. Works with or without Agent OS installed.

@@ -1,6 +1,7 @@
 ---
 name: clean-context
 description: Sanitize the project environment — archive scratchpads, remove merged worktrees and branches, update Context Health in tracks.md. Bail if uncommitted work is detected.
+whenToUse: When the user asks to clean up, archive scratchpads, remove merged worktrees, or sanitize the project context. Also invoked by /close-sprint Step 12.
 ---
 
 ## Safety check
@@ -246,7 +247,9 @@ For declined files: log as `Retained — Conductor decision`.
 
 ## Canonical file scope
 
-Canonical agent files (`claude/agents/*.md`) and skill files (`claude/skills/*/SKILL.md`) are eligible for stale content removal when they contain stale cross-references, dead protocol sections, or redundant content. These files are protected by the hook layer, not by verbosity — removal of outdated content is safe.
+> **Note:** This section describes future scope only. The current run of `/clean-context` does NOT edit canonical agent or skill files. Protected paths remain off-limits during this skill's execution.
+
+Canonical agent files (`claude/agents/*.md`) and skill files (`claude/skills/*/SKILL.md`) may be candidates for stale content removal in a future dedicated sweep — when they contain stale cross-references, dead protocol sections, or redundant content. These files are protected by the hook layer, not by verbosity.
 
 ## Backlog file check
 

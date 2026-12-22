@@ -167,11 +167,13 @@ Reply "sweep" to run, or continue to skip.
 
 1. List all files matching `~/.claude/agents/*.md`.
 2. Confirm the following canonical agents are present:
+   - `android.md`
    - `backend.md`
    - `critic.md`
    - `database.md`
    - `designer.md`
    - `frontend.md`
+   - `ios.md`
    - `marketing.md`
    - `mobile.md`
    - `ops.md`
@@ -189,7 +191,7 @@ Reply "sweep" to run, or continue to skip.
    ✓ present   designer
    ...
    ```
-4. **Pass:** all fourteen files exist — no `✗ missing` rows.
+4. **Pass:** all sixteen files exist — no `✗ missing` rows.
 5. **Fail rows:** each `✗ missing` row is a fail row. Remediation hint:
    > Run `/update-agent-os` to install missing canonical agents.
 
@@ -211,7 +213,7 @@ Reply "sweep" to run, or continue to skip.
 
 **Note on `provider:` field:** `provider:` is an optional frontmatter field. Its absence is correct for the default Anthropic setup. Do NOT flag a missing `provider:` field as an error.
 
-**Note on `mode:` field:** `mode:` is an optional field in `agent-setup.yml` (not agent frontmatter). Its absence or a blank value is correct and means `single-user`. Do NOT flag a missing, blank, or `single-user` `mode:` value as an error. (The non-blocking multi-user warning is added in T47.3.)
+**Note on `mode:` field:** `mode:` is an optional field in `agent-setup.yml` (not agent frontmatter). Its absence or a blank value is correct and means `single-user`. Do NOT flag a missing, blank, or `single-user` `mode:` value as an error.
 
 ### 4c: WebFetch Tools Frontmatter Check
 
@@ -289,7 +291,7 @@ This phase is **advisory only**. It never contributes a fail row and never chang
    > `⚠ Track <ID> is <STATUS> but has no Owner (blank/null). Assign a GitHub handle in docs/context/tracks.md, or leave it if intentional. (Non-blocking.)`
 4. If no such tracks exist (or `tracks.md` is absent), emit `Phase 6b: Multi-User Owner Enforcement — PASS (all in-flight tracks owned)`.
 
-These warnings are surfaced for visibility only. Do **not** count them in the `OVERALL: FAIL (N issues)` total — the FAIL count remains "fail rows across Phases 1–6" as defined in Phase 8.
+These warnings are surfaced for visibility only. Do **not** count them in the `OVERALL: FAIL (N issues)` total — the FAIL count remains "fail rows across Phases 0–6" as defined in Phase 8.
 
 ---
 
@@ -333,9 +335,9 @@ Claude Code version OK (v2.1.200)
 OVERALL: PASS
 ```
 
-The final line **must** be exactly one of:
+The final line of this Phase 8 section **must** be exactly one of:
 - `OVERALL: PASS`
-- `OVERALL: FAIL (N issues)` — where N is the total count of fail rows across Phases 1–6 (Phase 7, Phase 6b, and Phase 8b excluded, all informational).
+- `OVERALL: FAIL (N issues)` — where N is the total count of fail rows across Phases 0–6 (Phase 7, Phase 6b, and Phase 8b excluded, all informational).
 
 ---
 
@@ -402,7 +404,7 @@ On completion of all phases above (regardless of OVERALL result), append one lin
 
 ## Verification Checklist (Internal — Run Before Reporting Complete)
 - [ ] Canonical source resolved before Phase 1 ran
-- [ ] All phases (1–8) executed in order; Phase 8 Report, Phase 8b Receipt Validation, Phase 9 Timestamp, and Phase 10 Execution Receipt run last
+- [ ] All phases (0–8) executed in order; Phase 8 Report, Phase 8b Receipt Validation, Phase 9 Timestamp, and Phase 10 Execution Receipt run last
 - [ ] Phase 1b: repo root resolved via `git rev-parse --show-toplevel`; if not a git repo → skipped with note; if manifest absent → skipped with note; otherwise all skills in manifest compared canonical ↔ installed; drift rows emitted per drifted skill with line counts
 - [ ] Phase 1c: if Phase 1b absent → skip note emitted; if Phase 1b ran with no drift → silent exit; if Phase 1b drift detected → sweep prompt shown; sweep findings not auto-edited
 - [ ] Report ends with explicit `OVERALL: PASS` or `OVERALL: FAIL (N issues)` line
@@ -411,7 +413,7 @@ On completion of all phases above (regardless of OVERALL result), append one lin
 - [ ] On FAIL, `.agent-os-checked` NOT created or modified
 - [ ] Phase 10: execution receipt appended to `docs/context/skill-receipts.jsonl`
 - [ ] Every fail row includes a remediation hint
-- [ ] Phase 4a: all fourteen expected agents enumerated with `✓ present` or `✗ missing` — always, not only on failure
+- [ ] Phase 4a: all sixteen expected agents enumerated with `✓ present` or `✗ missing` — always, not only on failure
 - [ ] Phase 4b: on full PASS → compact summary line only; on any failure → all agents enumerated with model value and `✓ valid` / `✗ invalid`
 - [ ] Phase 4c: on full PASS → compact summary line only; on any failure → all agents enumerated with `✓ valid` / `✗ invalid`
 - [ ] Phase 4d: on full PASS → compact summary line only; on any failure → all Specialists enumerated with `✓ valid` / `✗ invalid`

@@ -168,4 +168,4 @@ This step is read-only. It produces a triage report only. The Conductor decides 
 - **Input sources (default mode): GitHub issues + `docs/backlog.md` only.** No Teams, Slack, or external connectors.
 - **Input sources (feedback mode): `designgrappler/agent-os` GitHub issues with `feedback` label only.** Read-only — never invoke `gh issue close`, `gh issue edit`, or `gh issue comment`.
 - **Report is emitted to chat, not written to disk.** Never write to `docs/context/` or any file in response to this skill's invocation.
-- This skill never blocks or halts due to unavailable external sources — all external checks degrade gracefully.
+- This skill never blocks or halts due to unavailable external sources — all external checks degrade gracefully. **Exception:** in feedback mode, a `gh` command failure (Step 7) surfaces the error and stops — the caller (e.g. `/start-sprint`) handles non-blocking recovery via its own error handler.

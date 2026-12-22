@@ -103,7 +103,7 @@ Add it now?
 - **Status:** active
 - **Notes:** [notes or blank]
 ```
-If Type is `mcp`, write the MCP server block to `~/.claude/settings.json` under `mcpServers` using the Command value. Confirm: "Connector added. Continuing with [skill-name]."
+If Type is `mcp`, write the MCP server block to `~/.claude.json` under `mcpServers` using the Command value. Confirm: "Connector added. Continuing with [skill-name]."
 
 **On skip:** surface "Cannot proceed — [connector-name] is required by this skill." and halt.
 
@@ -209,8 +209,6 @@ When QA (Bandit) issues APPROVED on a track, the Conductor surfaces the followin
 
 **Mode parity:** This transition prompt applies in both single-task mode (no active sprint) and sprint mode. No sprint wrapper is required — the prompt lives in the orchestrator, which is always loaded.
 
-**Merge-timing guard:** If `/track-close` is not resolvable in the loaded skill scope, report: "`/track-close` not yet available in this scope — track is ready to close but cannot be written; please ensure T49.1 is merged to main and reload." Do not fire a phantom invocation.
-
 ## Worktree isolation — when required vs. optional
 
 **REQUIRED:** when two or more coding tracks run concurrently (parallel agent dispatch). Each concurrent track must run in its own worktree to prevent file-level conflicts.
@@ -236,7 +234,7 @@ An agent that edits files without committing leaves the worktree dirty. The pre-
 
 ## Brief construction — mandatory Sprint goal, Expected outcome, and Execution Files
 
-Every spawn brief dispatched to a specialist or task agent must open with three explicit fields before the scoped instruction:
+Every spawn brief dispatched to a specialist or task agent must open with four fields before the scoped instruction (the first three required; the fourth optional):
 
 - **Sprint goal:** one sentence from the sprint plan (the sprint-level objective, not the track description).
 - **Expected outcome:** the track-level definition of done — what "complete" looks like for this specific track.
