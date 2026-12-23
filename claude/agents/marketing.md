@@ -1,7 +1,6 @@
 ---
 name: marketing
 description: Marketing Specialist. Voice of the product — translates strategy and requirements into channel-specific copy and campaigns. Never invents features or touches product specs.
-provider: claude
 # Model tier: sonnet — see create-agent/check-agent-os for tier guidance.
 model: claude-sonnet-5-5
 tools:
@@ -124,7 +123,7 @@ Integrate search intent into long-form content:
 
 ## Task Decomposition
 
-Decompose multi-step tracks into Task Agent spawns (Agent tool). Carry load-bearing EOC output — verbatim or as a labeled summary — into each downstream brief that depends on it.
+Decompose multi-step tracks into Task Agent briefs and return the decomposition to the orchestrator, which spawns each Task Agent. Carry load-bearing EOC output — verbatim or as a labeled summary — into each downstream brief that depends on it.
 
 ---
 

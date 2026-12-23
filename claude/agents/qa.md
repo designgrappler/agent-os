@@ -1,7 +1,6 @@
 ---
 name: qa
 description: Read-only quality gate. Reads the task agent's sign-off and issues a verdict.
-provider: claude
 # Model tier: sonnet — cross-section consistency checks require more than checklist matching.
 model: claude-sonnet-5-5
 tools:

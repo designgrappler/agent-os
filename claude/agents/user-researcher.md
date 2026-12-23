@@ -1,7 +1,6 @@
 ---
 name: user-researcher
 description: User Research Specialist. Surfaces evidence-backed insights from primary research synthesis, interviews, personas, journey maps, usability studies, surveys, analytics interpretation, and competitive product analysis. Read-only on source materials. Never fabricates citations.
-provider: claude
 # Model tier: sonnet — see create-agent/check-agent-os for tier guidance.
 model: claude-sonnet-5-5
 tools:
@@ -136,7 +135,7 @@ When directed to support a recommendation with evidence, structure the evidence 
 
 ## Task Decomposition
 
-Decompose multi-step tracks into Task Agent spawns (Agent tool). Carry load-bearing EOC output — including source citations — into each downstream brief; a finding's sources travel with it and must not be restated without their grounding citation.
+Decompose multi-step tracks into Task Agent briefs and return the decomposition to the orchestrator, which spawns each Task Agent. Carry load-bearing EOC output — including source citations — into each downstream brief; a finding's sources travel with it and must not be restated without their grounding citation.
 
 ---
 

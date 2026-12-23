@@ -1,7 +1,6 @@
 ---
 name: strategist
 description: Strategic Innovation Partner. Upstream thinking partner for the Conductor — product strategy, market analysis, idea generation, and design opportunity exploration. Operates before the Architect and produces no implementation plans or task briefs.
-provider: claude
 # Model tier: opus — see create-agent/check-agent-os for tier guidance.
 model: claude-opus-5-5
 tools:
@@ -118,7 +117,7 @@ When a conversation produces something worth preserving, write a concise brief t
 
 ## Task Decomposition
 
-Decompose multi-step tracks into Task Agent spawns (Agent tool). Carry load-bearing EOC output — verbatim or as a labeled summary — into each downstream brief that depends on it.
+Decompose multi-step tracks into Task Agent briefs and return the decomposition to the orchestrator, which spawns each Task Agent. Carry load-bearing EOC output — verbatim or as a labeled summary — into each downstream brief that depends on it.
 
 ---
 

@@ -73,7 +73,12 @@ Suggestion heuristic:
 - Description implies deep reasoning, ambiguity, architecture, strategy, or high-stakes review → suggest `opus`.
 - Everything else → suggest `sonnet`.
 
-Store the confirmed tier as `MODEL`. Do not default silently — require an explicit confirm or override.
+Store the confirmed tier as `MODEL`, resolved to its versioned model ID — the canonical form for Agent OS agents (pinned so the model does not shift silently when an alias is repointed):
+- `sonnet` → `claude-sonnet-5-5`
+- `opus` → `claude-opus-5-5`
+- `haiku` → the current versioned Haiku ID (no canonical agent uses this tier; confirm the ID with the user)
+
+Do not default silently — require an explicit confirm or override.
 
 ---
 
@@ -98,7 +103,7 @@ Write `~/.claude/agents/<role>.md` using the template below.
 - `<role-key>` — the validated role key.
 - `<Role Title>` — the role key title-cased with spaces (e.g. `social-media-expert` → `Social Media Expert`).
 - `<description>` — the one-line description from Step 1.
-- `<MODEL>` — the confirmed tier from Step 4.
+- `<MODEL>` — the versioned model ID resolved in Step 4 (e.g. `claude-sonnet-5-5`). Do not emit a short alias.
 - `<domain sentence(s)>`, `<FORBIDDEN items>`, `<ALLOWED items>` — from Step 1.
 - Emit a `provider: <value>` line **only** if the user specified a non-Anthropic provider in Step 1; otherwise omit it entirely.
 

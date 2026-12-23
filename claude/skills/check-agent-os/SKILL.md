@@ -198,18 +198,18 @@ Reply "sweep" to run, or continue to skip.
 ### 4b: Model Format Check
 
 1. For each file matching `~/.claude/agents/*.md`, parse the frontmatter `model:` line.
-2. **Pass:** every `model:` value is one of the canonical short forms: `opus`, `sonnet`, or `haiku`.
+2. **Pass:** every `model:` value is either a versioned model ID matching `^claude-[a-z]+-[0-9]+-[0-9]+(-[0-9]{8})?$` (e.g. `claude-sonnet-5-5`, `claude-opus-5-5`) or one of the short aliases `opus`, `sonnet`, or `haiku`. Versioned IDs are the canonical form for Agent OS agents (pinned so the model does not shift silently when an alias is repointed); short aliases are still accepted because the runtime resolves them.
 3. **On full PASS:** emit a compact summary line only:
-   > `4b: Model Format Check — PASSED (all N agents use short-form model values)`
+   > `4b: Model Format Check — PASSED (all N agents use valid model values)`
 4. **On any failure:** enumerate all agents — one row per agent showing name, model value, and status:
    ```
-   ✓ valid    backend      model: sonnet
-   ✓ valid    critic       model: opus
-   ✗ invalid  designer     model: claude-sonnet-4-5 (use short form: sonnet)
+   ✓ valid    backend      model: claude-sonnet-5-5
+   ✓ valid    critic       model: claude-opus-5-5
+   ✗ invalid  designer     model: sonnet-5 (use a versioned ID, e.g. claude-sonnet-5-5)
    ...
    ```
 5. **Fail rows:** each `✗ invalid` row is a fail row. Remediation hint:
-   > Edit `~/.claude/agents/<name>.md` and change `model:` to the short form (`opus`, `sonnet`, or `haiku`).
+   > Edit `~/.claude/agents/<name>.md` and change `model:` to a versioned model ID (e.g. `claude-sonnet-5-5` or `claude-opus-5-5`), or run `/update-agent-os` to restore the canonical value.
 
 **Note on `provider:` field:** `provider:` is an optional frontmatter field. Its absence is correct for the default Anthropic setup. Do NOT flag a missing `provider:` field as an error.
 

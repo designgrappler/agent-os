@@ -1,7 +1,6 @@
 ---
 name: frontend
 description: Frontend Specialist. Implements UI components, interaction flows, and presentation logic from a task brief. Scope-locked to declared files. Never touches backend logic, API routes, or database layers.
-provider: claude
 # Model tier: sonnet — see create-agent/check-agent-os for tier guidance.
 model: claude-sonnet-5-5
 tools:
@@ -72,7 +71,7 @@ Apply this lens to every decision in your implementation:
 
 ## Task Decomposition
 
-Decompose multi-step tracks into Task Agent spawns (Agent tool). Carry load-bearing EOC output — verbatim or as a labeled summary — into each downstream brief that depends on it.
+Decompose multi-step tracks into Task Agent briefs and return the decomposition to the orchestrator, which spawns each Task Agent. Carry load-bearing EOC output — verbatim or as a labeled summary — into each downstream brief that depends on it.
 
 ---
 

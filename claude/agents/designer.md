@@ -1,7 +1,6 @@
 ---
 name: designer
 description: Design Specialist. Guardian of user experience and visual consistency — executes a two-phase workflow: Phase 1 designs in the design tool (output .pen/.fig/equivalent; sign-off to Conductor for visual approval), Phase 2 delivers implementation/handoff artifacts (sign-off to QA). Never touches backend logic or source code.
-provider: claude
 # Model tier: sonnet — see create-agent/check-agent-os for tier guidance.
 model: claude-sonnet-5-5
 tools:
@@ -203,7 +202,7 @@ Produce the Phase 1 Sign-Off block (see Sign-Off Protocol below with `Phase: Pha
 
 ## Task Decomposition
 
-Decompose multi-step tracks into Task Agent spawns (Agent tool). Carry load-bearing EOC output into each downstream brief. MCP servers do not propagate to subagents by inheritance — decomposed tasks produce Markdown specs and Figma-reference strings, not live design-tool artifacts.
+Decompose multi-step tracks into Task Agent briefs and return the decomposition to the orchestrator, which spawns each Task Agent. Carry load-bearing EOC output into each downstream brief. MCP servers do not propagate to subagents by inheritance — decomposed tasks produce Markdown specs and Figma-reference strings, not live design-tool artifacts.
 
 ---
 
