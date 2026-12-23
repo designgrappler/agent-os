@@ -123,20 +123,7 @@ Maintenance-lane tracks keep the task-mode semantics: they close on task complet
 
 ### Step 1b — Backlog audit
 
-In task mode: After all tracks are confirmed DONE, scan `docs/backlog.md` for items that correspond to work completed in this sprint.
-
-Match on: items explicitly tagged with the track ID (e.g. `(T53.1)`), or items whose title closely matches a completed track description.
-
-**If matches found:** surface them to the user:
-> "The following backlog items appear to correspond to completed work this sprint. Remove them?
-> - [item title]"
-> Wait for confirmation before removing.
-
-**If no matches found:** skip silently. Do not mention this step in output.
-
-**Removal:** if confirmed, remove the matched line(s) from `docs/backlog.md`. Do not remove section headers or surrounding items.
-
-**Outcome mode:** Skip this step. Backlog moves happen at close after the `plan.md` reset is committed (Step 7b-O, D8). Outcome mode skips the task-mode Step 1b audit.
+Backlog reconciliation runs after the close commit — see Step 8a (task mode) or Step 7b-O (outcome mode).
 
 ### Step 1c — Non-deterministic sync-record pre-flight
 
@@ -278,6 +265,25 @@ git commit -m "chore(S<N>): sprint close — <new-version>, archive plan, reset 
 ```
 
 **Outcome mode:** See Outcome-mode close commit below.
+
+### Step 8a — Backlog reconciliation (task mode)
+
+This step runs after the Step 8 close commit, because `block-backlog-during-sprint.sh` blocks all backlog reads/writes/edits while `## Current Sprint:` is in `plan.md`. The Step 7 reset removed that marker, so `docs/backlog.md` is now accessible. `/track-close` and `/start-sprint` Step 2c do not touch the backlog; this is the only task-mode removal path.
+
+**Matching rule:** Read the archived plan doc `docs/archive/plan-docs/S<N>.md`. Scan only the track stub sections — each runs from a `## T<N>` heading to the next `## T` heading or EOF, below the `<!-- ORCHESTRATOR SECTION END -->` sentinel. Match B-item IDs with the regex `\bB[0-9]+(\([0-9]+\))?\b`.
+- IDs found only above the sentinel (Constraints, Sequencing, Close Conditions) are never proposed.
+- IDs that appear only on lines beginning `Out of scope` or containing `deferred` are listed with default action **keep**.
+- If the archived plan doc has no readable track stubs, fall back to the Tracks table Description column.
+- No title or fuzzy matching.
+
+Re-read `docs/backlog.md` immediately before the write. Skip IDs already absent. Surface one confirmation listing each candidate with its proposed action (remove / keep):
+
+> "These backlog items correspond to tracks closed in S\<N\>. Confirm removal?
+> - [B\<n\>] [item title] — remove"
+
+After confirmation, make the main-thread edit (remove only the matched item lines, not section headers or neighbours) and commit `chore(S<N>): backlog reconciliation`. With no candidates, skip silently.
+
+**Outcome mode:** skip; Step 7b-O handles backlog moves.
 
 ---
 
@@ -491,6 +497,7 @@ Use this template as the required output format for Bandit's smoke checklist. Ch
 - `docs/context/plan.md` current sprint block collapsed to a single pointer line.
 - `docs/context/tracks.md` sprint block collapsed to a single pointer line.
 - Sprint close commit created with the correct message format.
+- Task-mode backlog reconciliation (Step 8a) ran after the Step 8 close commit; no backlog read/edit occurred before it; owner confirmed each removal; committed separately as `chore(S<N>): backlog reconciliation`.
 - Merged worktrees swept (Step 8b): merged ones removed, non-merged ones logged.
 - GitHub release created; `git push` and `git fetch origin <new-version>` ran without error.
 - Sprint Close Summary output (Step 11) before `/clean-context` ran.

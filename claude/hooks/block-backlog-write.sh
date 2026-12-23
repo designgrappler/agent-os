@@ -6,7 +6,6 @@
 #
 # docs/backlog.md is user-owned. It may only be modified by:
 #   - /start-sprint  (removes promoted items)
-#   - /track-close   (removes reconciled item)
 #   - /close-sprint  (removes completed items)
 #   - Direct user instruction (explicit approval at the tool prompt)
 #
@@ -28,7 +27,7 @@ Tool:  $TOOL_NAME
 Path:  $FILE_PATH
 
 docs/backlog.md may only be written by explicit user instruction or the
-skills /start-sprint, /track-close, and /close-sprint. Observations,
+skills /start-sprint and /close-sprint. Observations,
 findings, and notes belong in chat — not in the backlog.
 EOF
 

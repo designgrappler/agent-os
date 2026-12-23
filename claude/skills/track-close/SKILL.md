@@ -1,7 +1,7 @@
 ---
 name: track-close
-description: Closes a single track — sets the exit record in tracks.md and reconciles the matching backlog item in backlog.md. Idempotent.
-whenToUse: When a track is complete and you want to record its outcome, mark it DONE in tracks.md, and remove the corresponding backlog item if one exists.
+description: Closes a single track — sets the exit record in tracks.md. Idempotent.
+whenToUse: When a track is complete and you want to record its outcome and mark it DONE in tracks.md.
 ---
 
 ## Instructions
@@ -13,13 +13,11 @@ whenToUse: When a track is complete and you want to record its outcome, mark it 
 | `track-id` | required | The track identifier, e.g. `T49.1`. |
 | `close-notes` | required | Outcome summary that becomes the `What happened` field in the exit record. |
 | `next-steps` | optional | What the next actor should do. Defaults to `None` if omitted. |
-| `backlog-title` | optional | Exact title of the backlog item to reconcile when no `(T<N>)` tag is present on the item. |
 
 **Invocation examples:**
 ```
 /track-close T49.1 "Canonical close skill authored and manifest registered."
 /track-close T49.1 "Canonical close skill authored." next-steps="QA to run Bandit review."
-/track-close T49.1 "Canonical close skill authored." backlog-title="Canonical close operation"
 ```
 
 ---
@@ -30,7 +28,7 @@ Read `docs/context/tracks.md`.
 
 Locate the block whose heading matches `## Track <track-id>:` (case-insensitive on the ID portion).
 
-**If the block is absent:** report "track not found; no action" and exit with code 0. Do not modify any file. Skip to Step 3.
+**If the block is absent:** report "track not found; no action" and exit with code 0. Do not modify any file. Skip to Step 2.
 
 **If the block exists:** set the following fields to exact values — do not append, do not add duplicate fields:
 
@@ -54,24 +52,7 @@ Write the updated file back. The write is a set-not-append: locate the exact fie
 
 ---
 
-### Step 2 — Reconcile backlog.md (D2/D3 — exact/tagged match, removal)
-
-Read `docs/backlog.md`. If the file is absent, skip silently.
-
-Find a bullet line that satisfies **either** of these exact-match conditions (in priority order):
-
-1. **Tagged match:** the line contains the literal text `(T<track-id>)` — e.g. `(T49.1)`. Match is case-insensitive on the ID.
-2. **Title match:** the line's leading bold text (the text between the first `**` pair) is a case-insensitive exact match to `backlog-title` (only checked if `backlog-title` was supplied).
-
-**Match found:** remove the matched line from the file. If the matched item is already absent → no-op (idempotent, already removed).
-
-**No confident match:** do not modify `backlog.md`. Report: "no matching backlog item — backlog unchanged."
-
-**Constraint: never fuzzy-match.** If neither exact condition is met, treat as no match. No substring guessing.
-
----
-
-### Step 3 — Report outcome
+### Step 2 — Report outcome
 
 Output a short confirmation:
 
@@ -79,7 +60,6 @@ Output a short confirmation:
 Track <track-id> closed.
 
 tracks.md:   <"exit record set" | "already closed — no change" | "exit record updated" | "track not found; no action">
-backlog.md:  <"item removed" | "no matching backlog item — backlog unchanged" | "item already absent — no change" | "skipped (file absent)">
 ```
 
 ---
@@ -95,7 +75,6 @@ This section is a language-agnostic specification. Callers that cannot invoke th
 | `track-id` | string | yes | Track identifier, e.g. `T49.1`. |
 | `close-notes` | string | yes | Outcome summary for the `What happened` field. |
 | `next-steps` | string | no | Next-actor instruction. Default: `"None"`. |
-| `backlog-title` | string | no | Exact title for backlog lookup when no `(T<N>)` tag is present. |
 
 ### What is written
 
@@ -115,8 +94,6 @@ This section is a language-agnostic specification. Callers that cannot invoke th
 
 The write operation is **set, not append.** Running twice with identical inputs produces byte-identical file state.
 
-**`docs/backlog.md`** (conditional) — the matched bullet line is removed. No other lines are modified.
-
 ### What is NOT touched
 
 - `skills-manifest.json` — no version bump.
@@ -124,6 +101,7 @@ The write operation is **set, not append.** Running twice with identical inputs 
 - `docs/archive/` — no archiving.
 - `git` — no commit, no stage, no push.
 - `docs/context/plan.md` — not modified.
+- `docs/backlog.md` — not read or modified. `/track-close` runs mid-sprint, when `block-backlog-during-sprint.sh` blocks all backlog access; reconciliation runs in `/close-sprint` Step 8a, after the close commit.
 - Any file not listed above.
 
 ### Canonical exit-record shape
@@ -150,9 +128,8 @@ Field order is fixed. No additional fields are inserted. No trailing whitespace 
 
 This skill uses **set-not-append** semantics throughout:
 
-- **Already closed, same content:** `tracks.md` is not written; `backlog.md` lookup still runs (idempotent if item already removed).
+- **Already closed, same content:** `tracks.md` is not written.
 - **Already closed, different content:** the exit record fields are overwritten. This is an explicit re-close, not a duplicate write.
-- **Backlog item already absent:** no write to `backlog.md`; operation is a no-op.
 - **Track block absent (e.g. sprint archived):** no write to `tracks.md`; graceful degrade — reports "track not found; no action" and exits 0.
 
 Running `/track-close` N times with identical inputs produces the same file state as running it once.

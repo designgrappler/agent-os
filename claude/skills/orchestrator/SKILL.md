@@ -204,7 +204,7 @@ When QA (Bandit) issues APPROVED on a track, the Conductor surfaces the followin
 
 **Response handling:**
 
-- **User affirmative / ready to move on** → fire `/track-close T<N> "<outcome summary>"` where the outcome summary is a one-to-two-sentence result of the track's work, matching how `What happened` reads in existing exit records. Full invocation shape: `/track-close <track-id> "<close-notes>" [next-steps="..."] [backlog-title="..."]`
+- **User affirmative / ready to move on** → fire `/track-close T<N> "<outcome summary>"` where the outcome summary is a one-to-two-sentence result of the track's work, matching how `What happened` reads in existing exit records. Full invocation shape: `/track-close <track-id> "<close-notes>" [next-steps="..."]`
 - **User says "one more thing" / has follow-up** → hold. Do not fire `/track-close`. Re-surface the same transition prompt after the *next* Bandit APPROVED on that track. The track stays open across the additional work.
 
 **Mode parity:** This transition prompt applies in both single-task mode (no active sprint) and sprint mode. No sprint wrapper is required — the prompt lives in the orchestrator, which is always loaded.
