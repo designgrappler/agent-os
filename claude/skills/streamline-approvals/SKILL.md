@@ -1,10 +1,10 @@
 ---
 name: streamline-approvals
-description: Scans recent Claude Code transcripts, identifies common read-only tool calls, and writes an optimized allowlist to `~/.claude/settings.json` (global) to reduce permission prompts across all projects.
+description: Scans recent Claude Code transcripts, identifies common read-only tool calls, and writes an optimized single-command allowlist to `~/.claude/settings.json` (global). Extracted-script allow rules go to the current project's `.claude/settings.local.json` (project-local, gitignored), never global.
 whenToUse: When permission prompts are slowing down development and you want to pre-approve common read-only tool calls. Run periodically as your usage patterns evolve.
 ---
 # Streamline Approvals
-Scans recent Claude Code transcripts, identifies common read-only tool calls, and writes an optimized allowlist to `~/.claude/settings.json` (global) to reduce permission prompts across all projects. Focuses exclusively on read-only operations — nothing that writes, deletes, pushes, or installs.
+Scans recent Claude Code transcripts, identifies common read-only tool calls, and writes an optimized allowlist of single-command patterns to `~/.claude/settings.json` (global) to reduce permission prompts across all projects. When repeated read-only compound commands are extracted into project scripts, their `Bash(bash scripts/<name>.sh)` allow rules are written to the current project's `.claude/settings.local.json` only, because a relative script rule in global settings would auto-approve any same-named script in any other repository. Focuses exclusively on read-only operations — nothing that writes, deletes, pushes, or installs.
 
 ## Profile Argument-Detection (runs before everything else)
 
@@ -47,8 +47,10 @@ Invoke when the user says:
 - **Read-only only.** Never allowlist a command that writes, deletes, renames, pushes, merges, installs, or runs a build/test with side effects. When in doubt, leave it out.
 - **No arbitrary code execution.** Never allowlist a wildcard pattern for interpreters (`python3`, `node`, `bun`, `deno`, `ruby`, etc.), shells (`bash`, `sh`, `zsh`, `eval`, `exec`, `ssh`), package runners (`npx`, `bunx`, `uvx`), or task-runner wildcards (`bun run *`, `npm run *`, `make *`). An exact form like `Bash(bun run typecheck)` is fine; `Bash(bun run *)` is not.
 - **Merge, never overwrite.** Preserve all existing keys and existing `permissions.allow` entries. De-duplicate. Never reorder unrelated fields.
-- **Global settings.** Write to `~/.claude/settings.json` — not `.claude/settings.json`, not `.claude/settings.local.json`. Patterns found across multiple projects belong globally; writing per-project leaves prompts unresolved everywhere else.
-- **Scripts directory scope.** When Step 9a extracts a compound command into a script, write the script to `scripts/<name>.sh` inside the current project's working directory (the per-project repo). Do not write extracted scripts to global paths (`~/.claude/`, `/usr/local/bin/`, etc.). The `scripts/` directory and its contents belong to the project repo, not the global Agent OS install.
+- **Global settings (single-command patterns only).** Single-command patterns from Steps 3–7 (Bash command patterns, MCP tools, `WebFetch`) are written to `~/.claude/settings.json` — not `.claude/settings.json`, not `.claude/settings.local.json`. Patterns found across multiple projects belong globally; writing per-project leaves prompts unresolved everywhere else. **Never** write a project-relative script entry (`Bash(bash scripts/...)`, `Bash(sh scripts/...)`, `Bash(./scripts/...)`, or any other rule naming a relative path to a project file) to `~/.claude/settings.json`: a `Bash(...)` rule matches command text only, with no cwd restriction, so a global relative rule auto-approves a same-named script in every repository Claude opens.
+- **Script permissions are project-local.** Allow rules for extracted scripts (Step 8a) are written only to the current project's `.claude/settings.local.json` (project scope, personal, gitignored, local to this machine — entries do not carry across machines or to teammates). Never to `~/.claude/settings.json`, and never to the committed `.claude/settings.json`. Residual risk accepted: the rule approves the script by name, so the script can be edited after approval (TOCTOU) and the edited content will run without a prompt in this project.
+- **One confirmation gate for every permission write.** Every write to any settings file — global patterns, project-local script entries, and legacy-entry migration (Step 6a) — is listed in the Step 9 confirmation gate with its exact target file, and nothing is written before an explicit "yes".
+- **Scripts directory scope.** When Step 8a extracts a compound command into a script, write the script to `scripts/<name>.sh` inside the current project's working directory (the per-project repo). Do not write extracted scripts to global paths (`~/.claude/`, `/usr/local/bin/`, etc.). The `scripts/` directory and its contents belong to the project repo, not the global Agent OS install.
 
 ---
 
@@ -66,7 +68,7 @@ Scan recent transcripts across the user's full projects dir — not just the cur
 
   2. **`git -C <path> <subcommand>`** — if the command matches `git -C <path> <subcommand> ...`, extract `<subcommand>` as the operative token. Record as `git -C * <subcommand>` for classification. These are NOT auto-allowed by Claude Code even when the subcommand is read-only — they need explicit allowlist entries.
 
-  3. **Compound commands** (`&&`, `||`, `|`, `;`, `for`/`while` loops, subshells) — flag these separately as "compound — cannot allowlist as-is." Do not attempt to parse constituent commands. Normalize whitespace (collapse all runs of whitespace to a single space, trim leading/trailing whitespace) to produce a canonical form for each compound, then count occurrences of each canonical form across all scanned transcripts. Collect the resulting canonical-form → count map in a separate list for Step 9a and the Step 10 gap report.
+  3. **Compound commands** (`&&`, `||`, `|`, `;`, `for`/`while` loops, subshells) — flag these separately as "compound — cannot allowlist as-is." Do not classify constituent commands here — Step 8a applies the read-only filter to every constituent before any extraction is proposed. Normalize whitespace (collapse all runs of whitespace to a single space, trim leading/trailing whitespace) to produce a canonical form for each compound, then count occurrences of each canonical form across all scanned transcripts. Collect the resulting canonical-form → count map in a separate list for Step 8a and the Step 10 gap report.
 
   4. **Everything else** — take the leading command token (handling `sudo`, `timeout`). Record the command + first subcommand pair (e.g. `git status`, `gh pr view`, `ls`).
 
@@ -103,10 +105,32 @@ Use the narrowest pattern that covers observed usage:
 - **`WebFetch`** — use the bare tool name verbatim.
 
 ### Step 6 — Cross-reference current allowlist
-Read `~/.claude/settings.json` and extract the current `permissions.allow` entries. For each candidate pattern from Steps 3–5, mark it as one of:
+Read `~/.claude/settings.json` and extract the current `permissions.allow` entries. Also resolve the project-local settings file (see **Project-local target** in Step 8a) and, if it exists, read its `permissions.allow` entries — these are used only to cross-reference script rules in Step 8a. For each candidate pattern from Steps 3–5, mark it as one of:
 - **Already covered** — an existing allowlist entry already matches it (exact or prefix). Skip entirely — don't re-add or surface.
 - **Approved manually** — the pattern appears in transcripts, is not auto-allowed, and is not in the current allowlist. This means the user has been approving it via prompt every time. These are the highest-priority entries to add.
 - **New suggestion** — a read-only pattern that appears frequently but hasn't been explicitly encountered as a prompt yet.
+
+### Step 6a — Legacy global script entries (one-time migration)
+Earlier versions of this skill wrote extracted-script rules to global settings. Check for them on every run:
+
+1. From the `~/.claude/settings.json` `permissions.allow` entries read in Step 6, select every entry whose `Bash(...)` content names a project-relative script path — it starts with `bash scripts/`, `sh scripts/`, `./scripts/`, or `scripts/`. Known entries left by earlier runs: `Bash(bash scripts/check-git-state.sh)` and `Bash(bash scripts/worktree-add.sh)`. Example filter:
+   ```
+   jq -r '.permissions.allow[]? | select(test("^Bash\\((bash |sh )?(\\./)?scripts/"))' ~/.claude/settings.json
+   ```
+2. If none are found, skip this step silently.
+3. If any are found, list them and explain the risk before asking anything:
+   ```
+   LEGACY GLOBAL SCRIPT ENTRIES in ~/.claude/settings.json:
+     1. Bash(bash scripts/check-git-state.sh)   [script exists in this project: yes]
+     2. Bash(bash scripts/worktree-add.sh)      [script exists in this project: no]
+
+   Risk: a Bash(...) rule matches command text only, with no cwd restriction. These entries
+   auto-approve ANY file at scripts/<name>.sh in ANY repository Claude opens, including
+   repositories you did not write.
+   ```
+4. For each entry, offer: **remove** (delete it from `~/.claude/settings.json`), **move** (delete it from `~/.claude/settings.json` and add the same rule to this project's `.claude/settings.local.json`), or **keep** (leave it unchanged; it is listed again on the next run). Offer **move** only when the script exists in this project and its contents pass the Step 8a read-only filter; otherwise offer only remove or keep. The user may answer per entry or with one batch answer (e.g. "remove all", "move 1, remove 2"). Do not assume a default answer.
+5. When showing a **move** option, add this note: TOCTOU risk accepted — the rule approves the script by name, so the script can be edited after approval and the edited content will run without a prompt in this project.
+6. Record the decisions only — **write nothing in this step.** Step 9 lists the decisions in its confirmation gate and applies them there. Never remove or move an entry silently or without an explicit answer.
 
 ### Step 7 — Prioritize
 1. **Approved manually** entries first (sorted by count descending) — these directly eliminate recurring prompts.
@@ -121,62 +145,91 @@ Show the prioritized list as a markdown table before writing anything, with a ti
 | 2 | `mcp__figma` | 18 | Approved manually | Figma reads |
 | 3 | `Bash(curl -s *)` | 12 | New suggestion | API reads |
 
-### Step 9 — Merge into `~/.claude/settings.json`
+### Step 8a — Compound Script Extraction (proposal only — runs before the Step 9 gate)
+Using the canonical-form → count map built in Step 2, sort the compound commands into tiers. This step proposes scripts and collects the user's choices. It writes **no** files and **no** permissions; every write happens in Step 9, after its single confirmation gate.
 
-**Confirmation gate:** Before writing anything, ask:
-```
-Proceed with merging [N] patterns into ~/.claude/settings.json? (yes / no)
-```
-Wait for explicit "yes" before writing. If no, stop.
+**Read-only filter (applies before any proposal):** Split each compound on `&&`, `||`, `|`, and `;` into its constituent commands. Every constituent must pass Steps 3–4 (read-only, or auto-allowed read-only) **and** the "No arbitrary code execution" hard constraint. Send the compound to the CANNOT ALLOWLIST bucket — never propose it for extraction — if any of the following holds:
+- a constituent writes, deletes, renames, moves, pushes, merges, commits, stages, installs, or runs a build/test with side effects (e.g. `git add . && git status` fails because of `git add`);
+- a constituent invokes an interpreter, shell, `eval`/`exec`, `ssh`, a package runner, or a task runner (e.g. `python3 -c ...`, `bash -c ...`, `npx ...`, `make ...`);
+- the compound redirects output to a file (`>`, `>>`, `tee`), other than `/dev/null` or a file-descriptor duplication such as `2>&1`;
+- the compound contains constructs that cannot be classified one constituent at a time: `for`/`while` loops, subshells `( ... )`, command substitution `$( ... )` or backticks, heredocs, or `xargs` running anything not read-only.
 
-Create the file if it doesn't exist. Preserve existing keys and `permissions.allow` entries; de-duplicate; don't remove anything; don't touch `permissions.deny` or `permissions.ask` or any other field.
+When in doubt, leave it out.
 
-### Step 9a — Compound Script Extraction
-Using the canonical-form → count map built in Step 2, split the compound commands into two tiers:
+**Tier A — extraction candidates (3 or more occurrences, and every constituent passed the read-only filter):**
 
-**Tier A — extraction candidates (3 or more occurrences):**
-
-For each canonical form that appears 3+ times across the scanned transcripts:
+For each such canonical form:
 1. Propose a descriptive script name under `scripts/` that captures the command's purpose (e.g. `scripts/check-status.sh`, `scripts/verify-build.sh`).
-2. Show the proposed script contents — a minimal shell script wrapping the compound exactly as observed (canonical form). Example:
+2. Show the proposed script contents — a minimal shell script wrapping the compound exactly as observed (canonical form) — together with the exact allow rule and its target file. Example:
    ```
    Proposed: scripts/check-status.sh
    #!/usr/bin/env bash
    set -euo pipefail
    git remote -v && GH_HOST=github.com gh auth status 2>&1 | head -10
+
+   Allow rule:  Bash(bash scripts/check-status.sh)
+   Target file: <project-root>/.claude/settings.local.json  (project-local, gitignored; NOT ~/.claude/settings.json)
    ```
-3. Ask the user to **approve**, **decline**, or **rename** each proposed script individually. Wait for the user's response before proceeding to any writes.
-4. For each approved script:
-   - If the `scripts/` directory does not exist in the current project repo, create it silently (`mkdir -p scripts`).
-   - Write the script file to `scripts/<name>.sh`.
-   - Make it executable (`chmod +x scripts/<name>.sh`).
-   - Add `Bash(bash scripts/<name>.sh)` to the allowlist candidates for Step 9 (merge into `~/.claude/settings.json`).
+3. Ask the user to **approve**, **decline**, or **rename** each proposed script individually. Wait for the user's response before continuing.
+4. For each approved script, add two items to the Step 9 write plan: the script file `scripts/<name>.sh` (in the current project's working directory), and the rule `Bash(bash scripts/<name>.sh)` targeting the project-local settings file. Leave the rule out if Step 6 found it already in the project-local file.
 5. Declined scripts are skipped entirely — move them to the "CANNOT ALLOWLIST" bucket in the Step 10 gap report.
 6. Renamed scripts use the user-supplied name in place of the proposed name; otherwise the process is identical.
 
 **Tier B — low-frequency compounds (fewer than 3 occurrences):**
 
-Do not propose script extraction for these. Continue to report them as un-allowlistable in the Step 10 gap report under the "CANNOT ALLOWLIST" bucket (existing behavior preserved exactly).
+Do not propose script extraction for these. Continue to report them as un-allowlistable in the Step 10 gap report under the "CANNOT ALLOWLIST" bucket.
+
+**Project-local target:** Resolve the project-local settings file once and use the same path in Steps 6, 6a, 8a, and 9:
+- Inside a git repository, use the main checkout root. In a worktree this is the main checkout, not the worktree, which is where Claude Code itself reads and writes the local file: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`. The target is `<root>/.claude/settings.local.json`.
+- Outside a git repository, use `.claude/settings.local.json` in the current working directory.
+- `.claude/settings.local.json` is personal and local to this machine; its entries do not carry across machines or to teammates. Claude Code keeps the file out of git when Claude Code itself creates it, but a file this skill creates is not ignored automatically. Before writing, run `git -C <root> check-ignore -q .claude/settings.local.json`. If the file is not ignored, add the line `.claude/settings.local.json` to `<root>/.gitignore` as part of the Step 9 write plan, listed in the gate.
+- If the file is tracked by git (`git -C <root> ls-files --error-unmatch .claude/settings.local.json` succeeds), do not write script rules to it: it would be committed and shared, and its allow rules would then wait for workspace trust. Drop those rules from the write plan and report them in Step 10.
+
+### Step 9 — Confirm, then write
+**Confirmation gate:** Before writing anything, show the complete write plan with the exact target file for each item, then ask once:
+```
+Write plan:
+  ~/.claude/settings.json
+    + [N] single-command patterns (Step 8 table)
+    - [K] legacy script entries removed (Step 6a): Bash(bash scripts/worktree-add.sh), ...
+  <project-root>/.claude/settings.local.json   (project-local, gitignored, this machine only)
+    + [M] script rules (Step 8a): Bash(bash scripts/check-status.sh), ...
+    + [J] legacy script entries moved from global (Step 6a): Bash(bash scripts/check-git-state.sh), ...
+  <project-root>/.gitignore
+    + .claude/settings.local.json   (only if not already ignored)
+  scripts/check-status.sh   (new file, chmod +x)
+
+Proceed? (yes / no)
+```
+Leave out any line with nothing to write. If the plan is empty, skip the gate and go to Step 10. Wait for explicit "yes" before writing. If no, write nothing and stop.
+
+After "yes", apply in this order:
+1. **Scripts.** For each approved script: create `scripts/` in the current project if it is missing (`mkdir -p scripts`), write `scripts/<name>.sh`, and make it executable (`chmod +x scripts/<name>.sh`).
+2. **Project-local settings** (`<project-root>/.claude/settings.local.json`). If `.claude/` or the file does not exist, create it with `{"permissions":{"allow":[]}}`. Merge, never overwrite: use `jq` to append the script rules and any moved legacy entries to `permissions.allow`. Preserve all existing keys and entries; de-duplicate; don't touch `permissions.deny`, `permissions.ask`, or any other field. Write atomically (write to a temp file in the same directory, then `mv` — never use `>` onto the target). Add the `.gitignore` line if the plan includes it.
+3. **Global settings** (`~/.claude/settings.json`). Create the file if it doesn't exist. Append the single-command patterns to `permissions.allow`, and remove only the legacy entries the user chose to remove or move in Step 6a. Preserve all other keys and entries; de-duplicate; don't touch `permissions.deny`, `permissions.ask`, or any other field. Write atomically.
+4. **Verify.** For each settings file written, compare `jq -S` output before and after: the only differences must be the planned additions and removals. Then run the Step 6a filter on `~/.claude/settings.json` and confirm it returns only the entries the user chose to **keep**.
 
 ### Step 10 — Report back
-Tell the user: what was added (count + examples), what was already in the allowlist, and what was skipped and why (e.g. "dropped `rm` and `git push` — not read-only; dropped `cat`/`ls`/`git status` — already auto-allowed").
+Tell the user: what was added (count + examples, and the file each went to), what was already in the allowlist, which legacy entries were removed, moved, or kept (Step 6a), and what was skipped and why (e.g. "dropped `rm` and `git push` — not read-only; dropped `cat`/`ls`/`git status` — already auto-allowed").
 
 **Known gaps — commands that cannot be allowlisted:**
 
 If compound commands were detected in Step 2, report them here:
 
 ```
-EXTRACTED TO SCRIPTS (compound commands, 3+ occurrences — extracted in Step 9a):
+EXTRACTED TO SCRIPTS (read-only compound commands, 3+ occurrences — proposed in Step 8a, written in Step 9):
   - `git remote -v && GH_HOST=github.com gh auth status 2>&1 | head -10`
-    → scripts/check-status.sh  (Bash(bash scripts/check-status.sh) added to allowlist)
+    → scripts/check-status.sh  (Bash(bash scripts/check-status.sh) added to <project-root>/.claude/settings.local.json — this project and this machine only)
 
-CANNOT ALLOWLIST (compound commands, fewer than 3 occurrences or declined in Step 9a):
+CANNOT ALLOWLIST (compound commands: not read-only, fewer than 3 occurrences, or declined in Step 8a):
   These commands triggered prompts but cannot be safely pattern-matched:
-  - `ls ~/.claude/skills/ && cat CLAUDE.md | grep skill`
+  - `ls ~/.claude/skills/ && cat CLAUDE.md | grep skill`   (fewer than 3 occurrences)
+  - `git add . && git status`                              (not read-only: git add)
 
-  Fix: extract into a named script and allowlist the script instead.
+  Fix (read-only compounds only): extract into a named script and allowlist the script
+  in this project's .claude/settings.local.json — never in ~/.claude/settings.json.
   Example:
-    scripts/check-skills.sh  →  Bash(bash scripts/check-skills.sh)
+    scripts/check-skills.sh  →  Bash(bash scripts/check-skills.sh)  in <project-root>/.claude/settings.local.json
 
   Compound constructs (&&, ||, |, ;, for/while loops) always prompt
   regardless of whether the constituent commands are safe.
