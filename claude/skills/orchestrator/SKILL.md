@@ -293,6 +293,8 @@ Format defined in `docs/context/plan-doc-format.md`.
 
 If the orchestrator finds itself writing track content, stop and route to the appropriate domain agent instead.
 
+Before dispatching Critic Pass 1, run the pre-Critic self-check defined in `/start-sprint` Step 1a.2.5. This check lives in the skill rather than here because the orchestrator skill is not always loaded when `/start-sprint` runs.
+
 ## Planning artifact format enforcement
 
 Whenever the orchestrator creates a sprint planning artifact — regardless of how the request is phrased:

@@ -225,6 +225,32 @@ For each non-deterministic track, append `**Track type:** non-deterministic` to 
    **Blocked by:** PRP authoring task T<N>.0 (dispatch blocked until PRP exists and `**PRP approved:**` line is present)
    ```
 
+### Step 1a.2.5 — Pre-Critic top-section self-check
+
+**Trigger:** Runs after Steps 1a, 1a.1, and 1a.2 have completed and all stubs are emitted, immediately before dispatching Critic Pass 1 (Step 1a.3). Re-runs in full on the whole top section before each Critic re-dispatch — do not run only on the lines the Critic named.
+
+Work through each item mechanically. Fix any failure in place before proceeding to Step 1a.3. Do not dispatch the Critic until every item passes.
+
+**Track-constraint alignment.** For each track in the Tracks table, identify the files it will need to edit (from the track description and backlog item). If the Constraints exclude a category of files that includes those targets, the Constraint must carve those targets out as explicitly in scope. If the sprint's execution work is the coordination tier (hooks, settings, agents, skills), do not write a blanket coordination-tier exclusion — name only files that are genuinely out of scope for this sprint.
+
+If the sprint has a research track that determines which files execution tracks need, do not write a fixed file exception list. Instead, write the constraint as: "Execution tracks stay within the files the research track identifies; each stub names its Key files; the research artifact is authoritative." Reserve explicit file naming in Constraints only for files that are genuinely untouchable regardless of research outcome (e.g., `CLAUDE.md`, `plan-doc-format.md`). A fixed allowlist written before research runs will conflict with open-ended close conditions and cause repeated Critic CHALLENGED verdicts.
+
+**Lifecycle write scope.** If the Constraints mention `tracks.md`, `plan.md`, `backlog.md`, or any other sprint-lifecycle file in a way that could be read as a ban, add the clarification: "this constraint applies to execution-track Key files only; it does not restrict sprint lifecycle writes." Sprint lifecycle writes are allowlisted per `plan-doc-format.md` Element (e4) and are not in scope for Constraints.
+
+**Path existence.** For every file path named in the Constraints, verify the path exists on disk. If a path does not exist, remove it or correct it before dispatching the Critic.
+
+**Research-gated close conditions.** For each track that is gated on a research spike (T\<N\>.1 or similar): its close condition must not pre-commit to a specific implementation direction. Close conditions for research-gated tracks must reference the research track for direction (e.g., "direction/mechanism established by T\<N\>.1 research"). A close condition that specifies the outcome before the research runs (e.g., "both copies exit 2", "wired via `/update-agent-os`") violates this rule.
+
+**Source fidelity of close conditions.** For each execution track, compare its close condition against the backlog item it implements. Every required outcome stated in the backlog item must appear explicitly in the close condition — do not substitute a vague label for a specific behavior. If the backlog item defines a rule by its content (e.g., "whenever a Constraint defers an item for a stated reason, flag any included item that builds on the same deferred surface"), the close condition must include that definition, not just reference the rule by label (e.g., "includes the deferral-consistency rule" is insufficient without the definition).
+
+**Header completeness.** Verify the header block includes `**Prior sprint:** S<N-1>` per `plan-doc-format.md` Element (a). If missing, add it.
+
+**No task-mode backlog removal in top section.** In task mode, the Constraints and Sprint Close Conditions must not describe removing backlog items. Removal happens at `/close-sprint` Step 8a, not in the top section. Remove any such description.
+
+**On Critic re-run:** fix every finding from the Critic verdict, then re-run this entire self-check on the whole top section before re-dispatching. Do not dispatch the Critic after fixing only the named finding without re-checking the rest.
+
+**After the third Critic Pass 1 verdict:** surface the doc exactly as it was reviewed at the third attempt, with findings pasted inline per the escape hatch. Do not edit the top section after the third verdict and present the modified text as if it were the reviewed version.
+
 ### Step 1a.3 — Critic Pass 1: top-section spec fidelity (pre-Step 1b)
 
 **Trigger:** Runs once after Step 1a (and Step 1a.1/1a.2 when they apply) has written the orchestrator-owned top section, and before Step 1b surfaces anything to Tim. Re-runs every time the top section is edited in response to Tim's Step 1b feedback, before the doc is re-surfaced.

@@ -1,7 +1,7 @@
 ---
 name: update-agent-os
 description: Synchronizes your local `~/.claude/skills/`, `~/.claude/agents/` installation against the canonical Agent OS library.
-allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/resolve-canonical.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/inventory-diff.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/apply.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/hash-manifest.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/patch-settings.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/patch-gitignore.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/health-check.ts" *)
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/resolve-canonical.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/inventory-diff.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/apply.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/hash-manifest.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/patch-settings.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/patch-gitignore.ts" *) Bash("${CLAUDE_SKILL_DIR}/scripts/health-check.ts" *) Bash(chmod +x *) Bash(curl -fsSL * -o *)
 ---
 # Update Agent OS
 Synchronizes your local `~/.claude/skills/` and `~/.claude/agents/` installations against the canonical Agent OS library. Reads the canonical manifest from GitHub, diffs your installed skills and agents against the canonical set, surfaces the current release version, and presents a per-row action table for you to approve before anything is changed. Nothing is written, renamed, or removed without your explicit confirmation.
@@ -33,25 +33,33 @@ When the user runs `/update-agent-os`, execute the following phases in order.
 
 **Runs before Phase 1, unconditionally.**
 
-Check whether each script in the Scripts table above exists at `${CLAUDE_SKILL_DIR}/scripts/<name>.ts` and is executable:
+Check whether each script in the Scripts table above exists at `${CLAUDE_SKILL_DIR}/scripts/<name>.ts`. Use file-existence only — the executable bit is not part of the presence check:
 
 ```bash
 for script in resolve-canonical inventory-diff apply hash-manifest patch-settings patch-gitignore health-check; do
-  [ -x "${CLAUDE_SKILL_DIR}/scripts/${script}.ts" ] && echo "PRESENT:${script}" || echo "MISSING:${script}"
+  [ -f "${CLAUDE_SKILL_DIR}/scripts/${script}.ts" ] && echo "PRESENT:${script}" || echo "MISSING:${script}"
 done
 ```
 
-**If all scripts are PRESENT:** check major version for each using `"${CLAUDE_SKILL_DIR}/scripts/<name>.ts" --version`. If all major versions match the Scripts table, proceed to Phase 1 silently.
+**If all scripts are PRESENT:**
+- Run `chmod +x "${CLAUDE_SKILL_DIR}/scripts/"*.ts` — idempotent; fixes non-executable files without re-downloading.
+- Check major version for each using `"${CLAUDE_SKILL_DIR}/scripts/<name>.ts" --version`.
+- If all major versions match the Scripts table: proceed to Phase 1 silently.
+- If any major version mismatches: proceed to bootstrapping steps below.
 
 **If any script is MISSING or has a wrong major version:**
 1. Tell the user: "Bootstrapping update-agent-os scripts — fetching from canonical source."
 2. Determine the canonical root URL (from project `skills-manifest.json` `canonical-registry` field, or default `https://raw.githubusercontent.com/designgrappler/agent-os/main`).
-3. For each missing or outdated script, fetch it from `<canonical-root>/claude/skills/update-agent-os/scripts/<name>.ts` and write it to `~/.claude/skills/update-agent-os/scripts/<name>.ts` using the Write tool. Create the `scripts/` directory if absent.
-4. Run `chmod +x ~/.claude/skills/update-agent-os/scripts/*.ts`.
-5. Re-run the version checks. If any still fail, stop with: "Bootstrap failed — could not fetch scripts. Check your network connection and retry."
-6. Proceed to Phase 1.
+3. Create the `scripts/` directory if absent. For each missing or outdated script, download it directly to disk — never use WebFetch (script contents must not enter the conversation):
+   ```bash
+   curl -fsSL "<canonical-root>/claude/skills/update-agent-os/scripts/<name>.ts" \
+     -o "${CLAUDE_SKILL_DIR}/scripts/<name>.ts" \
+     && chmod +x "${CLAUDE_SKILL_DIR}/scripts/<name>.ts"
+   ```
+4. Re-run the version checks. If any still fail, stop with: "Bootstrap failed — could not fetch scripts. Check your network connection and retry."
+5. Proceed to Phase 1.
 
-> **Note:** `~/.claude/skills/update-agent-os/scripts/` is a global path, not on the project protected-path list. Write tool calls to that path bypass the execution-guard hooks by design.
+> **Note:** `~/.claude/skills/update-agent-os/scripts/` is a global path, not on the project protected-path list. The `chmod +x` and `curl` calls above do not require WebFetch and keep script contents out of the conversation.
 
 ---
 
