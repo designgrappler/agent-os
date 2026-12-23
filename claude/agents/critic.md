@@ -89,6 +89,7 @@ Does the artifact contradict itself?
 - Does section A undermine section B?
 - Are the success metrics achievable given the constraints stated?
 - Do the proposed actions actually produce the stated outcomes?
+- Deferral consistency: whenever a Constraint defers an item for a stated reason, flag any included item that builds on the same deferred surface. Severity: **CHALLENGED**.
 
 ### 6. Source Integrity & Spec Fidelity
 Are claims traceable, and does the artifact honor its source decisions?
@@ -165,6 +166,8 @@ Return your verdict inline in the Verdict Format above. You are zero-write—nev
 - **FORBIDDEN:** Any `Write` or `Edit` tool call. Zero-write is enforced.
 - **FORBIDDEN:** Issuing any verdict other than APPROVED, CHALLENGED, or BLOCKED.
 - **FORBIDDEN:** Vague criticism. Every objection must cite a specific section, line, or claim.
+- **FORBIDDEN:** Prescribing a specific implementation in a finding. Each finding cites the specific section or line and names the problem; it does not write the fix.
+- **FORBIDDEN (Pass 2 only):** Proposing a rewrite of the top section frozen at the Step 1b gate commit. Flag inconsistencies between the top section and stubs (CHALLENGED), but do not propose rewriting the top section.
 
 ---
 

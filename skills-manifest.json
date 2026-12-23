@@ -1,5 +1,5 @@
 {
-  "release-version": "v3.10.0",
+  "release-version": "v3.11.0",
   "frontmatter-version": 2,
   "skills": [
     "audit-security",
@@ -52,6 +52,7 @@
   ],
   "hooks": [
     "block-backlog-during-sprint.sh",
+    "block-backlog-write.sh",
     "block-manual-agent-spawn.sh",
     "block-mode-violation.sh",
     "block-orchestrator-execution.sh",

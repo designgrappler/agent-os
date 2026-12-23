@@ -1,34 +1,38 @@
 #!/usr/bin/env bash
 # .claude/hooks/block-backlog-write.sh
 #
-# PreToolUse hook: blocks all Edit/Write calls targeting docs/backlog.md
-# from any caller — main thread or subagent.
+# PreToolUse hook: requires explicit owner approval for any Edit/Write call
+# targeting docs/backlog.md, from any caller — main thread or subagent.
+#
+# Two-hook split (both registered in .claude/settings.json):
+#   block-backlog-during-sprint.sh  Hard block (exit 2) while a sprint is open
+#                                   (a '## Current Sprint:' line exists in
+#                                   docs/context/plan.md). Its deny takes
+#                                   precedence over the ask returned here.
+#   block-backlog-write.sh (this)   Owner-approval prompt otherwise. Returns a
+#                                   PreToolUse permissionDecision of "ask" on
+#                                   stdout and exits 0, so the owner sees an
+#                                   approval prompt instead of the write being
+#                                   silently allowed or hard-blocked.
 #
 # docs/backlog.md is user-owned. It may only be modified by:
 #   - /start-sprint  (removes promoted items)
-#   - /close-sprint  (removes completed items)
+#   - /close-sprint  (Step 8a / 7b-O, after the sprint marker is removed)
 #   - Direct user instruction (explicit approval at the tool prompt)
 #
-# All other writes — observations, QA findings, permission notes, etc. —
-# are out of scope and must not happen.
+# This hook is intentionally NOT sprint-aware; that is the job of
+# block-backlog-during-sprint.sh. Fails open if jq is absent (exit 1,
+# non-blocking).
 
 set -euo pipefail
 
 command -v jq >/dev/null 2>&1 || { echo "[hook] requires jq — install via: brew install jq" >&2; exit 1; }
 
-INPUT="$(cat)"
-TOOL_NAME="$(printf '%s' "$INPUT" | jq -r '.tool_name // "unknown"')"
-FILE_PATH="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // "unknown"')"
+# Drain stdin; the decision does not depend on the payload.
+cat >/dev/null
 
-cat >&2 <<EOF
-docs/backlog.md is write-protected.
-
-Tool:  $TOOL_NAME
-Path:  $FILE_PATH
-
-docs/backlog.md may only be written by explicit user instruction or the
-skills /start-sprint and /close-sprint. Observations,
-findings, and notes belong in chat — not in the backlog.
+cat <<'EOF'
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"docs/backlog.md is user-owned; writes require explicit owner approval (/close-sprint Step 8a / 7b-O or direct instruction)."}}
 EOF
 
-exit 2
+exit 0

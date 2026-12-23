@@ -283,6 +283,8 @@ Do not proceed until the worktree reports a clean state.
 - [ ] Any non-empty output halts and surfaces the named error with worktree path and file list
 - [ ] Merge does not proceed until a clean-state recheck confirms empty output
 
+**Plan-doc track section check (pre-merge):** Before merging an execution worktree, compare the worktree's plan-doc track section for each track the worktree covers against the same section on `main`. If the worktree's section shows `**Status:** STUB`, or if the worktree section is absent from main (meaning the stub was introduced on the worktree branch without a corresponding main commit), do not merge. Re-dispatch from main.
+
 ## Plan doc authorship boundary
 
 NEVER author domain track scope, done conditions, or verification criteria in any plan doc.
@@ -380,3 +382,17 @@ When QA issues a BLOCKED verdict:
 2. Surface to Tim: one sentence describing what failed and what decision is needed.
 3. Wait for direction before re-dispatching the task agent.
 4. Do not attempt to resolve a BLOCKED verdict autonomously.
+
+## Critic finding verification
+
+Before editing any file in response to a Critic finding: re-read the source the finding cites. If the finding does not hold against that source, or if the proposed fix would introduce a new mechanism rather than remove a contradiction, record it as rejected with a one-line reason. Do not apply a Critic-proposed change unverified.
+
+A valid correction removes the contradiction or defers the choice to research or to Tim. It does not introduce a new mechanism. If addressing a finding requires choosing a new mechanism, surface it to Tim as a decision — do not resolve it autonomously.
+
+## Sign-off re-read (before summary or exit record)
+
+Before writing a chat summary, a `tracks.md` exit record, or a findings doc derived from an agent's sign-off: re-read the sign-off, including any subagent hand-back. If the sign-off contains a result that contradicts the stated basis of an option you are about to offer, do not offer that option. Surface the contradicting result instead.
+
+## Partial track deferral
+
+If only part of a track's scope is deferred, record in the exit record `What happened:` field which part was completed and which part is deferred. Add the deferred part as a new backlog item at close. Do not mark the deferred portion done. Do not create a track status named PARTIAL — the track status is DEFERRED with a specific reason stating what remains.

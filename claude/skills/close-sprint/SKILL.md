@@ -100,7 +100,7 @@ All open tracks are DROPPED with `appetite verdict (PARTIAL/ABANDONED)`. No rele
 Read `docs/context/tracks.md`. For each track belonging to the current sprint:
 
 - **Work complete, exit record not yet written (OPEN with completed work):** invoke `/track-close <track-id> "<outcome>"` to write the exit record. Do not write the exit record inline — `/track-close` is the sole mechanism for writing DONE exit records.
-- **Explicitly deferred:** record a DEFERRED note in the track's exit record manually (deferral is not a DONE close; `/track-close` only writes DONE).
+- **Explicitly deferred:** record a DEFERRED note in the track's exit record manually (deferral is not a DONE close; `/track-close` only writes DONE). If only part of a track's scope was deferred (partial deferral), state which part completed and which part is deferred in the exit record `What happened:` field. Add the deferred part as a new backlog item in Step 8a reconciliation — do not mark it done. Do not use a track status named PARTIAL; the track status is DEFERRED with a specific reason stating what remains.
 - **Still OPEN or BLOCKED with no completed work:** surface the list as a warning and request inline confirmation:
 
   > **Warning:** The following tracks are not yet resolved: [list]. Closing the sprint now will leave them unresolved. Confirm to proceed, or cancel and resolve them first.
@@ -284,6 +284,14 @@ Re-read `docs/backlog.md` immediately before the write. Skip IDs already absent.
 After confirmation, make the main-thread edit (remove only the matched item lines, not section headers or neighbours) and commit `chore(S<N>): backlog reconciliation`. With no candidates, skip silently.
 
 **Outcome mode:** skip; Step 7b-O handles backlog moves.
+
+### Step 8a-1 — Close-time obligations (task mode and outcome mode)
+
+After the Step 8 close commit (task mode) or the Outcome-mode close commit (outcome mode), read the archived plan doc `docs/archive/plan-docs/S<N>.md`. Locate the `## Close-time obligations (Step 8a)` section, if present. For each item in that section, present it to Tim for confirmation:
+
+> "Close-time obligation from S\<N\>: [item]. Apply?"
+
+After Tim's confirmation, make the stated change. Step 8a-1 obligations are **additions and corrections only** — they never remove backlog items. Commit confirmed changes separately as `chore(S<N>): close-time obligations`. If the section is absent, skip silently.
 
 ---
 
