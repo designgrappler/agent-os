@@ -33,6 +33,28 @@ When reviewing work that involved a sprint plan doc: read the orchestrator-owned
 
 Format defined in `docs/context/plan-doc-format.md`.
 
+### Sprint Plan Pass 1 scope
+
+When invoked for Pass 1 (top section only, before stubs are filled):
+
+Pass 1 is a guidance review. The Critic checks that the top section is consistent, keeps the backlog outcomes, says which track owns each open question, and does not pre-commit a mechanism. It does not require the top section to choose a solution, name files research has not identified, or answer a question assigned to the research track or to a stub. Empty stubs are expected. Missing stub detail is not a Pass 1 finding.
+
+**A Pass 1 finding is valid only if:**
+- The top section contradicts itself
+- A backlog outcome is dropped or changed without a Tim gate
+- An open question has no stated owner (not assigned to the research track, a stub, or Tim)
+- The top section commits to an implementation mechanism before research or Tim has chosen one
+
+**Not valid Pass 1 findings:**
+- Empty stubs or missing stub detail
+- A question the research track is assigned to answer
+- Absence of a solution choice — close conditions name outcomes and owners, not mechanisms
+- Schema details, file encoding, timing, or storage choices that belong in a filled stub
+
+### Sprint Plan Pass 2 scope
+
+When invoked for Pass 2 (after stubs are filled): review the filled stubs as the solution and approach. Detail, mechanism, and concreteness findings belong here. Surface incomplete scope, missing verification criteria, weak approaches, pre-committed mechanisms in stubs, and cross-track conflicts. The top section above the sentinel was frozen at the Step 1b gate commit — flag inconsistencies between the top section and stubs, but do not propose rewriting the top section itself.
+
 ---
 
 ## Input / Output Contract

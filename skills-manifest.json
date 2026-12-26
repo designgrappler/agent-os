@@ -27,10 +27,10 @@
     "check-agent-os": "When you want to verify the Agent OS installation is healthy and up to date",
     "close-sprint": "When all sprint tracks are complete and you want to close the sprint, bump version, and archive",
     "create-agent": "When you want to scaffold a new agent file interactively",
-    "orchestrator": "Loaded automatically at session start \u2014 defines triage logic and routing. Not user-invoked directly.",
+    "orchestrator": "Loaded automatically at session start — defines triage logic and routing. Not user-invoked directly.",
     "setup-connector": "When the user runs /setup-connector <name> to apply a connector config and register MCP entries in ~/.claude.json",
     "track-status": "When you want a quick status summary of open sprint tracks",
-    "triage": "Surfaces open GitHub issues and backlog candidates for sprint planning \u2014 read-only, never edits backlog.md"
+    "triage": "Surfaces open GitHub issues and backlog candidates for sprint planning — read-only, never edits backlog.md"
   },
   "agents": [
     "android",
@@ -107,28 +107,118 @@
   ],
   "scripts": {
     "setup-connector": [
-      { "path": "scripts/parse-connector.ts", "version": "1.0.0" },
-      { "path": "scripts/register-mcp.ts", "version": "1.0.0" },
-      { "path": "scripts/install-cache-clear-hook.ts", "version": "1.0.0" },
-      { "path": "scripts/mark-connector-active.ts", "version": "1.0.0" }
+      {
+        "path": "scripts/parse-connector.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/register-mcp.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/install-cache-clear-hook.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/mark-connector-active.ts",
+        "version": "1.0.0"
+      }
     ],
     "install-agent-scaffold": [
-      { "path": "scripts/verify-install.ts", "version": "1.0.0" },
-      { "path": "scripts/resolve-release-version.ts", "version": "1.0.0" },
-      { "path": "scripts/register-project.ts", "version": "1.0.0" },
-      { "path": "scripts/install-session-hook.ts", "version": "1.0.0" }
+      {
+        "path": "scripts/verify-install.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/resolve-release-version.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/register-project.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/install-session-hook.ts",
+        "version": "1.0.0"
+      }
     ],
     "update-agent-os": [
-      { "path": "scripts/patch-settings.ts", "version": "1.0.0" },
-      { "path": "scripts/patch-gitignore.ts", "version": "1.0.0" },
-      { "path": "scripts/resolve-canonical.ts", "version": "1.0.0" },
-      { "path": "scripts/inventory-diff.ts", "version": "1.0.0" },
-      { "path": "scripts/apply.ts", "version": "1.0.0" },
-      { "path": "scripts/hash-manifest.ts", "version": "1.0.0" },
-      { "path": "scripts/health-check.ts", "version": "1.0.0" }
+      {
+        "path": "scripts/patch-settings.ts",
+        "version": "1.1.0"
+      },
+      {
+        "path": "scripts/patch-gitignore.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/resolve-canonical.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/inventory-diff.ts",
+        "version": "1.1.0"
+      },
+      {
+        "path": "scripts/apply.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/hash-manifest.ts",
+        "version": "1.0.0"
+      },
+      {
+        "path": "scripts/health-check.ts",
+        "version": "1.0.0"
+      }
     ],
     "start-sprint": [
-      { "path": "scripts/check-plan-doc.ts", "version": "1.0.0" }
+      {
+        "path": "scripts/check-plan-doc.ts",
+        "version": "1.0.0"
+      }
     ]
+  },
+  "content-hashes": {
+    "skills": {
+      "audit-security": "b92de7cd3b09362b528db5e69b85f2e1194813e20853072419fdc9f897206b63",
+      "check-agent-os": "726614d2441ecfd679ee37f1169ea974088d1beca4da54918e5700295964a6fa",
+      "clean-context": "21bdc01dbd422d0a9e29b140a14b15e8176284bdf0bbbccf0ff60ec4ebfde157",
+      "close-sprint": "214693d37cd06015b77375d5b8f3d3d12fccdb932171b88b8820464a7711adc8",
+      "create-agent": "e04382b5b4bbb52165755c98498f7b0d49f9de5246da26032ec1f35ef6e5c5eb",
+      "editorial-review": "d8974524fe00e8baa9ec6086bf2ee7a9557af8db405e2db610209bf52c8c8da1",
+      "install-agent-scaffold": "844695e4e52c3d6a302b8522d194ebc3f6714f1ef07509a565eda3bfc13a8182",
+      "minify-context": "451cbe32e7fa156e4dab1f515984f09b7055aad0360a95bf487d259aef15c01f",
+      "orchestrator": "b05bbc137d7eca58c43bfe1d57f4a3bc0bfb234855ddcb849f961e65406239ec",
+      "research": "16fd60a4e6266806f35f966c7849391ba8da5d9b6b42c11d48f0ed23926e2b0e",
+      "setup-connector": "479552fec316bc38f65eb8b08aea20e23c6b58ea1d6605ad6243806cc6998e8f",
+      "start-sprint": "28b58e29299b30fd7eade3ee56552d47dead079cdb4d65ff5c172502057d05a3",
+      "streamline-approvals": "cc6af9f4513c7accbfe872ca5c835f6f16ad70059c8a8318ab054378cb86846a",
+      "submit-agent-os-feedback": "dd5e7b2c9764218a22b60b190e689d77c203002e2609838ec84558981766bead",
+      "sync-guidance": "0fabcb06169dda5e9942b428768e4627ffc5471a7d1a3f9ec91c0437c5769aa8",
+      "sync-vercel-env": "5f6f500c006e8be7bafe080a45b1bcd0c158061ad999c6645f8b24a78e24a988",
+      "track-close": "2eb7a550f70ca99efe553399798b3fdc5d7afc4edc16b454c0a3581b9dfc36d0",
+      "track-status": "93d40a5364d31ab0fb8006ee8b832708ae2b35cef5c4b73623b9d801ff5d94b6",
+      "triage": "557708fe9cc059997ad6f029e1c55c0ba14e09f4d71449122971d802b770119d",
+      "update-agent-os": "c6d8d1154ce1709061ff0bb0a157b6f5bffd1d5b88af5d4b026712cb577ebeff"
+    },
+    "agents": {
+      "android": "883b7955fa02bf7d48abac56488aaa0b7c88c7a00efd390c6bd39ccd37778b84",
+      "backend": "eb6c30f216cdd1463453454ae4a7efdacef5df937751c7353b2d438f5eb53306",
+      "critic": "1ca59bc3d9a50fa1a2d0d957596a4c01157b13155ebba8dc9cbbd661df712103",
+      "database": "21ece7bfc1bee19c0d9695f34e59cbb832a57eb2811c64ad42e300cd05ee4fcf",
+      "designer": "c0b21f52e5dc7e36ca5a8d71cc1d395fd2889d68f58b7a4aa3385975c91ba516",
+      "frontend": "83267a8ede9fc965c9fccc7f31858a6dcae0f267403cf274c93591fdddcdd242",
+      "ios": "0899805c4cc028dd0a6e0320226def002bd730c0292adc3282b25876f4e6baf3",
+      "marketing": "be470cf85562fe4825e019ae89ad6c3ed4ebd91198a83e62d6c97ac82f8409db",
+      "mobile": "4e773688583b7c6cfa4c60993d1a70083724e13f202e940ec1dac85e4893be5f",
+      "ops": "f34f53ebe932348a009d21a4245271714a99fc8920350a91d46a4c58a6c6a071",
+      "pm": "7b930cc5c507b25c9c974ea1e9fb8d88b052e3f1c80cb29e0151bcae7ff48c11",
+      "qa": "3d7be2d33de9b8a0ea13f758a55a22602151e1c8164db3e1ced9773dfc32d433",
+      "strategist": "2192c623289f17bc5e13e7ff84cd1eab0aa1c2d6b6a2a2b6c716cbec320d0246",
+      "technical": "c55ab39a07cd58035561ab3561f8e52df77b77c31e566f84108f4c6f482e95e6",
+      "user-researcher": "5b077ae89159aa0d4abd2e50444fe17797a29317574b3ce80a0b6dd84eeaee09",
+      "writer": "52864915dbafc4bdf24cbddfcde270f07660e5e0cb51309a43ef50a2f9430b2f"
+    }
   }
 }

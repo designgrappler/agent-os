@@ -283,7 +283,7 @@ Do not proceed until the worktree reports a clean state.
 - [ ] Any non-empty output halts and surfaces the named error with worktree path and file list
 - [ ] Merge does not proceed until a clean-state recheck confirms empty output
 
-**Plan-doc track section check (pre-merge):** Before merging an execution worktree, compare the worktree's plan-doc track section for each track the worktree covers against the same section on `main`. If the worktree's section shows `**Status:** STUB`, or if the worktree section is absent from main (meaning the stub was introduced on the worktree branch without a corresponding main commit), do not merge. Re-dispatch from main.
+**Plan-doc track section check (pre-merge):** Before merging an execution worktree, compare the worktree's plan-doc track section for each track the worktree covers against the same section on `main`. If the worktree's section shows `**Status:** STUB`, if the worktree section is absent from main (meaning the stub was introduced on the worktree branch without a corresponding main commit), or if the section on `main` is already non-STUB and the worktree version differs from it (indicating a clobber of an already-merged fill), do not merge. Re-dispatch from main.
 
 ## Plan doc authorship boundary
 

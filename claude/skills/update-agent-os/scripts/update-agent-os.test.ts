@@ -2,6 +2,7 @@ import { test, expect, beforeEach, afterEach } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
+import * as crypto from "node:crypto";
 
 const SCRIPT_DIR = import.meta.dir;
 const PATCH_SETTINGS = path.join(SCRIPT_DIR, "patch-settings.ts");
@@ -58,7 +59,7 @@ test("patch-settings: --version", async () => {
   expect(exitCode).toBe(0);
   const r = parseResult(stdout);
   expect(r.script).toBe("update-agent-os/patch-settings");
-  expect(r.version).toBe("1.0.0");
+  expect(r.version).toBe("1.1.0");
 });
 
 test("patch-settings: --target project --create-if-absent creates settings.json", async () => {
@@ -155,6 +156,72 @@ test("patch-settings: --target global adds UserPromptSubmit hook", async () => {
     });
   });
   expect(hasScaffoldCheck).toBe(true);
+});
+
+test("patch-settings: --target global without guard files does not wire agent guard", async () => {
+  const { stdout, exitCode } = await run(PATCH_SETTINGS, [
+    "--target", "global",
+    "--home", tmpDir,
+    "--project-root", tmpDir,
+  ]);
+  expect(exitCode).toBe(0);
+  const r = parseResult(stdout);
+  expect(r.agentGuardInstalled).toBe(false);
+  expect(r.agentGuardPreToolUseAdded).toBe(false);
+  const globalSettings = JSON.parse(
+    fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf8")
+  );
+  expect(globalSettings.hooks.PreToolUse).toBeUndefined();
+  expect(globalSettings.hooks.UserPromptExpansion).toBeUndefined();
+});
+
+test("patch-settings: --target global --guard-src-dir installs and wires agent guard idempotently", async () => {
+  const guardSrcDir = path.resolve(SCRIPT_DIR, "..", "..", "..", "hooks");
+  const args = [
+    "--target", "global",
+    "--home", tmpDir,
+    "--project-root", tmpDir,
+    "--guard-src-dir", guardSrcDir,
+  ];
+  const first = await run(PATCH_SETTINGS, args);
+  expect(first.exitCode).toBe(0);
+  const r1 = parseResult(first.stdout);
+  expect(r1.agentGuardCopied).toBe(true);
+  expect(r1.agentGuardPreToolUseAdded).toBe(true);
+  expect(r1.agentGuardMarkerPreToolUseAdded).toBe(true);
+  expect(r1.agentGuardUserPromptExpansionAdded).toBe(true);
+  for (const name of ["global-agent-write-guard.sh", "global-agent-write-marker.sh"]) {
+    const dest = path.join(tmpDir, ".claude", "hooks", name);
+    expect(fs.existsSync(dest)).toBe(true);
+    expect(fs.statSync(dest).mode & 0o111).not.toBe(0);
+  }
+  const s = JSON.parse(fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf8"));
+  const pre = s.hooks.PreToolUse as Array<{ matcher: string; hooks: Array<Record<string, unknown>> }>;
+  const guard = pre.find((g) => g.matcher === "Edit|Write");
+  expect(guard?.hooks.map((h) => h.if)).toEqual(["Edit(~/.claude/agents/**)", "Write(~/.claude/agents/**)"]);
+  expect(pre.some((g) => g.matcher === "Skill")).toBe(true);
+  expect(s.hooks.UserPromptExpansion[0].matcher).toBe("create-agent");
+
+  const second = await run(PATCH_SETTINGS, args);
+  expect(second.exitCode).toBe(0);
+  const r2 = parseResult(second.stdout);
+  expect(r2.agentGuardPreToolUseAdded).toBe(false);
+  expect(r2.agentGuardMarkerPreToolUseAdded).toBe(false);
+  expect(r2.agentGuardUserPromptExpansionAdded).toBe(false);
+  const s2 = JSON.parse(fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf8"));
+  expect(s2.hooks.PreToolUse.length).toBe(2);
+  expect(s2.hooks.UserPromptExpansion.length).toBe(1);
+});
+
+test("patch-settings: --guard-src-dir missing files exits 3", async () => {
+  const { stderr, exitCode } = await run(PATCH_SETTINGS, [
+    "--target", "global",
+    "--home", tmpDir,
+    "--project-root", tmpDir,
+    "--guard-src-dir", path.join(tmpDir, "nope"),
+  ]);
+  expect(exitCode).toBe(3);
+  expect(parseError(stderr).code).toBe("E_NOT_FOUND");
 });
 
 // ============================================================
@@ -329,7 +396,7 @@ test("inventory-diff: --version", async () => {
   expect(exitCode).toBe(0);
   const r = parseResult(stdout);
   expect(r.script).toBe("update-agent-os/inventory-diff");
-  expect(r.version).toBe("1.0.0");
+  expect(r.version).toBe("1.1.0");
 });
 
 test("inventory-diff: identifies new skill when not installed", async () => {
@@ -782,4 +849,158 @@ test("apply: installing a script results in chmod 0755", async () => {
   expect(fs.existsSync(scriptPath)).toBe(true);
   const mode = fs.statSync(scriptPath).mode;
   expect(mode & 0o111).toBeGreaterThan(0); // executable bit set (0755)
+});
+
+// ============================================================
+// B19 (S98 T98.3) — content-hash Outdated detection for skills/agents
+// ============================================================
+
+function sha256(content: string): string {
+  return crypto.createHash("sha256").update(content, "utf8").digest("hex");
+}
+
+type HashFixture = {
+  type: "skill" | "agent";
+  local: string; // installed file content
+  manifestHash?: string | null; // undefined → no content-hashes key at all; null → key present, no entry for name
+  base?: string; // content whose hash is recorded as base-hash
+  baseKeyForm?: "absolute" | "tilde";
+};
+
+async function runHashFixture(f: HashFixture): Promise<Record<string, unknown>> {
+  const name = f.type === "skill" ? "demo-skill" : "demo-agent";
+  const installedPath =
+    f.type === "skill"
+      ? path.join(tmpDir, ".claude", "skills", name, "SKILL.md")
+      : path.join(tmpDir, ".claude", "agents", `${name}.md`);
+  fs.mkdirSync(path.dirname(installedPath), { recursive: true });
+  fs.writeFileSync(installedPath, f.local, "utf8");
+
+  if (f.base !== undefined) {
+    const key =
+      f.baseKeyForm === "tilde"
+        ? `~/${path.relative(tmpDir, installedPath)}`
+        : installedPath;
+    fs.writeFileSync(
+      path.join(tmpDir, ".claude", "agent-os-manifest.json"),
+      JSON.stringify({ "schema-version": "1", "last-updated": "", files: { [key]: { "base-hash": sha256(f.base), updated: "" } } }),
+      "utf8"
+    );
+  }
+
+  const manifest: Record<string, unknown> = {
+    "release-version": "v1.0.0",
+    skills: f.type === "skill" ? [name] : [],
+    agents: f.type === "agent" ? [name] : [],
+    hooks: [],
+    scripts: {},
+  };
+  if (f.manifestHash !== undefined) {
+    const group = f.type === "skill" ? "skills" : "agents";
+    manifest["content-hashes"] = {
+      skills: {},
+      agents: {},
+      ...(f.manifestHash === null ? {} : { [group]: { [name]: f.manifestHash } }),
+    };
+  }
+  const manifestPath = path.join(tmpDir, "manifest.json");
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest), "utf8");
+  const outputPath = path.join(tmpDir, "diff.json");
+  const { exitCode, stderr } = await run(INVENTORY_DIFF, [
+    "--home", tmpDir,
+    "--project-root", tmpDir,
+    "--manifest", manifestPath,
+    "--output", outputPath,
+  ]);
+  if (exitCode !== 0) throw new Error(`inventory-diff exit ${exitCode}: ${stderr}`);
+  const diff = JSON.parse(fs.readFileSync(outputPath, "utf8"));
+  const row = diff.rows.find((r: { type: string; name: string }) => r.type === f.type && r.name === name);
+  if (!row) throw new Error(`no ${f.type} row for ${name}`);
+  return row;
+}
+
+const CANON_V1 = "# Demo\nCanonical v1.\n";
+const CANON_V2 = "# Demo\nCanonical v2.\n";
+const USER_EDIT = "# Demo\nCanonical v1.\nUser edit.\n";
+
+for (const type of ["skill", "agent"] as const) {
+  test(`inventory-diff [${type}]: content hash match → Current`, async () => {
+    const row = await runHashFixture({ type, local: CANON_V1, manifestHash: sha256(CANON_V1) });
+    expect(row.status).toBe("Current");
+    expect(row.subclass).toBeNull();
+  });
+
+  test(`inventory-diff [${type}]: hash mismatch, no base entry → Outdated/CleanUpdate`, async () => {
+    const row = await runHashFixture({ type, local: CANON_V1, manifestHash: sha256(CANON_V2) });
+    expect(row.status).toBe("Outdated");
+    expect(row.subclass).toBe("CleanUpdate");
+    expect(row.localHash).toBe(sha256(CANON_V1));
+  });
+
+  test(`inventory-diff [${type}]: hash mismatch, local == base → Outdated/CleanUpdate`, async () => {
+    const row = await runHashFixture({ type, local: CANON_V1, base: CANON_V1, manifestHash: sha256(CANON_V2) });
+    expect(row.status).toBe("Outdated");
+    expect(row.subclass).toBe("CleanUpdate");
+    expect(row.baseHash).toBe(sha256(CANON_V1));
+  });
+
+  test(`inventory-diff [${type}]: hash mismatch, local != base, base != manifest → Outdated/ThreeWayConflict`, async () => {
+    const row = await runHashFixture({ type, local: USER_EDIT, base: CANON_V1, manifestHash: sha256(CANON_V2) });
+    expect(row.status).toBe("Outdated");
+    expect(row.subclass).toBe("ThreeWayConflict");
+    expect(row.baseHash).toBe(sha256(CANON_V1));
+    expect(row.localHash).toBe(sha256(USER_EDIT));
+  });
+
+  test(`inventory-diff [${type}]: Step 1e — base == manifest, local edited → Current`, async () => {
+    const row = await runHashFixture({ type, local: USER_EDIT, base: CANON_V1, manifestHash: sha256(CANON_V1) });
+    expect(row.status).toBe("Current");
+    expect(row.subclass).toBeNull();
+  });
+
+  test(`inventory-diff [${type}]: tilde-form base-hash key is honoured → ThreeWayConflict`, async () => {
+    const row = await runHashFixture({ type, local: USER_EDIT, base: CANON_V1, baseKeyForm: "tilde", manifestHash: sha256(CANON_V2) });
+    expect(row.status).toBe("Outdated");
+    expect(row.subclass).toBe("ThreeWayConflict");
+  });
+
+  test(`inventory-diff [${type}]: Step 1e with tilde-form base key → Current`, async () => {
+    const row = await runHashFixture({ type, local: USER_EDIT, base: CANON_V1, baseKeyForm: "tilde", manifestHash: sha256(CANON_V1) });
+    expect(row.status).toBe("Current");
+  });
+
+  test(`inventory-diff [${type}]: no content-hashes key → Current (backward compat)`, async () => {
+    const row = await runHashFixture({ type, local: USER_EDIT });
+    expect(row.status).toBe("Current");
+    expect(row.subclass).toBeNull();
+  });
+
+  test(`inventory-diff [${type}]: content-hashes present but no entry for name → Current`, async () => {
+    const row = await runHashFixture({ type, local: USER_EDIT, manifestHash: null });
+    expect(row.status).toBe("Current");
+    expect(row.subclass).toBeNull();
+  });
+}
+
+test("apply → inventory-diff round trip: installed bytes hash-equal canonical (no permanent Outdated)", async () => {
+  // Guards the T98.1(g) risk: apply.ts writes plan content as a utf8 string; the
+  // installed bytes must hash identically to the canonical bytes sha256sum hashes.
+  const canonical = "---\nname: demo-skill\n---\n# Demo — unicode ✓\n\nBody.\n";
+  const planPath = path.join(tmpDir, "plan.json");
+  fs.writeFileSync(planPath, JSON.stringify([{ type: "skill", name: "demo-skill", action: "install", content: canonical }]), "utf8");
+  const applied = await run(APPLY, ["--plan", planPath, "--home", tmpDir, "--project-root", tmpDir]);
+  expect(applied.exitCode).toBe(0);
+
+  const manifestPath = path.join(tmpDir, "manifest.json");
+  fs.writeFileSync(
+    manifestPath,
+    JSON.stringify({ skills: ["demo-skill"], agents: [], hooks: [], scripts: {}, "content-hashes": { skills: { "demo-skill": sha256(canonical) }, agents: {} } }),
+    "utf8"
+  );
+  const outputPath = path.join(tmpDir, "diff.json");
+  const { exitCode } = await run(INVENTORY_DIFF, ["--home", tmpDir, "--project-root", tmpDir, "--manifest", manifestPath, "--output", outputPath]);
+  expect(exitCode).toBe(0);
+  const diff = JSON.parse(fs.readFileSync(outputPath, "utf8"));
+  const row = diff.rows.find((r: { type: string; name: string }) => r.type === "skill" && r.name === "demo-skill");
+  expect(row.status).toBe("Current");
 });

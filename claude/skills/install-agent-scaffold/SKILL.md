@@ -16,7 +16,7 @@ Handles both new-project bootstrapping and existing-project onboarding in a sing
 | `resolve-release-version.ts` | 1.0.0 | 1 | this skill |
 | `register-project.ts` | 1.0.0 | 1 | this skill |
 | `install-session-hook.ts` | 1.0.0 | 1 | this skill |
-| `patch-settings.ts` | 1.0.0 | 1 | `update-agent-os` |
+| `patch-settings.ts` | 1.1.0 | 1 | `update-agent-os` |
 | `patch-gitignore.ts` | 1.0.0 | 1 | `update-agent-os` |
 
 **Shared scripts** (owned by `update-agent-os`) are called via the cross-skill path:

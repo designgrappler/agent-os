@@ -5,7 +5,7 @@
 // Computes New/Outdated/Current/LocalOnly diff rows with three-way SHA-256 sub-classification.
 // Also detects retired artifacts and scans CLAUDE.md for markers.
 
-export const SCRIPT_VERSION = "1.0.0";
+export const SCRIPT_VERSION = "1.1.0";
 const SCRIPT_NAME = "update-agent-os/inventory-diff";
 
 // ---- arg parsing ----
@@ -212,12 +212,29 @@ function sha256Content(content: string): string {
 
 // ---- three-way sub-classification ----
 
+// Hash-manifest keys on disk come in two forms: absolute (written by apply.ts /
+// hash-manifest.ts) and tilde-form "~/.claude/..." (written by older installers).
+// Try the absolute key first, then the "~/"-prefixed key relative to homeDir.
+function lookupBaseEntry(
+  installedPath: string,
+  hashManifest: Record<string, { "base-hash": string }>
+): { "base-hash": string } | undefined {
+  const absEntry = hashManifest[installedPath];
+  if (absEntry) return absEntry;
+  const relFromHome = path.relative(homeDir, installedPath);
+  if (relFromHome && !relFromHome.startsWith("..") && !path.isAbsolute(relFromHome)) {
+    const tildeKey = `~/${relFromHome.split(path.sep).join("/")}`;
+    return hashManifest[tildeKey];
+  }
+  return undefined;
+}
+
 function subclassify(
   installedPath: string,
   canonicalContent: string,
   hashManifest: Record<string, { "base-hash": string }>
 ): { subclass: DiffSubclass; baseHash?: string; localHash?: string } {
-  const entry = hashManifest[installedPath];
+  const entry = lookupBaseEntry(installedPath, hashManifest);
   const localHash = sha256File(installedPath);
   if (!entry || !localHash) return { subclass: "CleanUpdate", localHash: localHash ?? undefined };
   const baseHash = entry["base-hash"];
@@ -237,6 +254,50 @@ const canonicalHooks: string[] = Array.isArray(manifest.hooks)
   ? (manifest.hooks as string[])
   : [];
 const canonicalScripts = (manifest.scripts ?? {}) as Record<string, Array<{ path: string; version: string }>>;
+
+// Per-file content hashes (SHA-256 of SKILL.md / <agent>.md), injected into the
+// distributed manifest by .github/workflows/distribute.yml. Absent in older
+// canonical manifests and in the private-repo manifest → backward-compatible Current.
+function readHashMap(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof v === "string" && v.length > 0) out[k] = v;
+  }
+  return out;
+}
+const contentHashes = (manifest["content-hashes"] ?? {}) as Record<string, unknown>;
+const skillContentHashes = readHashMap(contentHashes?.skills);
+const agentContentHashes = readHashMap(contentHashes?.agents);
+
+// Two-hash classification for installed skill/agent rows.
+//   content hash (canonical manifest) → Current vs Outdated
+//   base-hash (agent-os-manifest.json) → CleanUpdate vs ThreeWayConflict
+// Step 1e rule (S98): if canonical is unchanged since install (base == manifest
+// hash) but the user edited locally (local != base), emit Current — only flag
+// Outdated when canonical itself changed (base != manifest hash).
+function classifyByContentHash(
+  type: "skill" | "agent",
+  name: string,
+  installedPath: string,
+  manifestHash: string | undefined,
+  hashManifest: Record<string, { "base-hash": string }>
+): DiffRow {
+  if (!manifestHash) {
+    return { type, name, status: "Current", subclass: null, installedPath };
+  }
+  const localHash = sha256File(installedPath);
+  if (localHash === manifestHash) {
+    return { type, name, status: "Current", subclass: null, installedPath };
+  }
+  const base = lookupBaseEntry(installedPath, hashManifest);
+  if (base && base["base-hash"] === manifestHash) {
+    // Canonical unchanged since install; local divergence is a user edit.
+    return { type, name, status: "Current", subclass: null, installedPath };
+  }
+  const { subclass, baseHash, localHash: lh } = subclassify(installedPath, "", hashManifest);
+  return { type, name, status: "Outdated", subclass, baseHash, localHash: lh, installedPath };
+}
 
 // Renames for invariant check
 const renames: Array<{ from: string; to: string }> = Array.isArray(manifest.renames)
@@ -274,11 +335,8 @@ for (const name of canonicalSkills) {
   if (!installedSkills.includes(name)) {
     rows.push({ type: "skill", name, status: "New", subclass: null });
   } else {
-    // Check if outdated by comparing SKILL.md content
     const installedPath = path.join(skillsDir, name, "SKILL.md");
-    // We don't have canonical content here (fetch happens in wrapper)
-    // Mark as potentially outdated — wrapper will verify content
-    rows.push({ type: "skill", name, status: "Current", subclass: null, installedPath });
+    rows.push(classifyByContentHash("skill", name, installedPath, skillContentHashes[name], globalHashes));
   }
 }
 
@@ -309,7 +367,8 @@ for (const name of canonicalAgents) {
   if (!installedAgents.includes(name)) {
     rows.push({ type: "agent", name, status: "New", subclass: null });
   } else {
-    rows.push({ type: "agent", name, status: "Current", subclass: null, installedPath: path.join(agentsDir, `${name}.md`) });
+    const installedPath = path.join(agentsDir, `${name}.md`);
+    rows.push(classifyByContentHash("agent", name, installedPath, agentContentHashes[name], globalHashes));
   }
 }
 

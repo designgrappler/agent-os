@@ -2,11 +2,14 @@
 // patch-settings.ts
 // Write targets:
 //   --target project: <project-root>/.claude/settings.json (worktree.baseRef, Stop hook, permissions template on --create-if-absent)
-//   --target global:  ~/.claude/settings.json (hooks.UserPromptSubmit entry for scaffold-check)
+//   --target global:  ~/.claude/settings.json (hooks.UserPromptSubmit entry for scaffold-check;
+//                       hooks.PreToolUse Edit|Write + Skill and hooks.UserPromptExpansion entries
+//                       for the global agent write guard, only when both guard files are installed)
 //                     ~/.claude/hooks/agent-os-scaffold-check.sh (copy from --hook-src when provided)
+//                     ~/.claude/hooks/global-agent-write-{guard,marker}.sh (copy from --guard-src-dir when provided)
 // Never logs secret values from settings.json.
 
-export const SCRIPT_VERSION = "1.0.0";
+export const SCRIPT_VERSION = "1.1.0";
 const SCRIPT_NAME = "update-agent-os/patch-settings";
 
 // Canonical Stop hook written to project .claude/settings.json
@@ -31,6 +34,31 @@ const CANONICAL_SCAFFOLD_HOOK_ENTRY = {
       command: "~/.claude/hooks/agent-os-scaffold-check.sh",
     },
   ],
+};
+
+// Canonical global agent write guard (B23 Option D, S98 T98.4) for ~/.claude/settings.json.
+// Wired only when both files exist in ~/.claude/hooks/ (copied via --guard-src-dir or already present).
+const AGENT_GUARD_MARKER = "global-agent-write-guard.sh";
+const AGENT_MARKER_SETTER_MARKER = "global-agent-write-marker.sh";
+const AGENT_GUARD_FILES = [AGENT_GUARD_MARKER, AGENT_MARKER_SETTER_MARKER];
+const AGENT_GUARD_COMMAND = "~/.claude/hooks/global-agent-write-guard.sh";
+const AGENT_MARKER_SETTER_COMMAND = "~/.claude/hooks/global-agent-write-marker.sh";
+const CANONICAL_AGENT_GUARD_ENTRY = {
+  matcher: "Edit|Write",
+  hooks: [
+    { type: "command", if: "Edit(~/.claude/agents/**)", command: AGENT_GUARD_COMMAND, timeout: 10 },
+    { type: "command", if: "Write(~/.claude/agents/**)", command: AGENT_GUARD_COMMAND, timeout: 10 },
+  ],
+};
+// `if: "Skill(name)"` does not filter Skill calls (T98.1(c)); the script checks tool_input.skill.
+const CANONICAL_AGENT_MARKER_SKILL_ENTRY = {
+  matcher: "Skill",
+  hooks: [{ type: "command", command: AGENT_MARKER_SETTER_COMMAND, timeout: 10 }],
+};
+// User-typed /create-agent bypasses PreToolUse; UserPromptExpansion matcher filters on command name.
+const CANONICAL_AGENT_MARKER_EXPANSION_ENTRY = {
+  matcher: "create-agent",
+  hooks: [{ type: "command", command: AGENT_MARKER_SETTER_COMMAND, timeout: 10 }],
 };
 
 // ---- arg parsing ----
@@ -157,6 +185,7 @@ const projectRoot = getArg("project-root") ?? process.cwd();
 const createIfAbsent = hasFlag("create-if-absent");
 const noWorktree = hasFlag("no-worktree");
 const hookSrc = getArg("hook-src");
+const guardSrcDir = getArg("guard-src-dir");
 
 if (target !== "project" && target !== "global") {
   fail(2, "E_USAGE", "--target must be 'project' or 'global'", "Pass --target project or --target global.");
@@ -317,53 +346,84 @@ if (target === "global") {
     }
   }
 
-  // Patch ~/.claude/settings.json
-  const existing = readSettings(globalSettingsPath);
-  if (existing === null) {
-    // Create with the hook entry
-    const settings: Record<string, unknown> = {
-      hooks: {
-        UserPromptSubmit: [CANONICAL_SCAFFOLD_HOOK_ENTRY],
-      },
-    };
-    writeSettings(globalSettingsPath, settings);
-    process.stdout.write(
-      `AGENTOS_RESULT ${JSON.stringify({
-        target: "global",
-        settingsPath: globalSettingsPath,
-        hookCopied,
-        created: true,
-        userPromptSubmitAdded: true,
-      })}\n`
-    );
-    process.exit(0);
+  // Copy global agent write guard + marker setter if guardSrcDir provided
+  let agentGuardCopied = false;
+  if (guardSrcDir) {
+    for (const name of AGENT_GUARD_FILES) {
+      const src = path.join(guardSrcDir, name);
+      if (!fs.existsSync(src)) {
+        fail(3, "E_NOT_FOUND", `Agent guard source not found: ${src}`, "Pass the canonical claude/hooks/ directory as --guard-src-dir.");
+      }
+    }
+    try {
+      fs.mkdirSync(hooksDir, { recursive: true });
+    } catch (err) {
+      fail(5, "E_EXTERNAL", `Cannot create directory ${hooksDir}`, "Check filesystem permissions.", { error: String(err) });
+    }
+    for (const name of AGENT_GUARD_FILES) {
+      const dest = path.join(hooksDir, name);
+      try {
+        fs.copyFileSync(path.join(guardSrcDir, name), dest);
+        fs.chmodSync(dest, 0o755);
+      } catch (err) {
+        fail(5, "E_EXTERNAL", `Cannot copy hook to ${dest}`, "Check filesystem permissions.", { error: String(err) });
+      }
+    }
+    agentGuardCopied = true;
   }
 
-  const settings = existing;
-  let userPromptSubmitAdded = false;
+  // Wire the guard only when both installed files exist (never write a dangling command path)
+  const agentGuardInstalled = AGENT_GUARD_FILES.every((name) => fs.existsSync(path.join(hooksDir, name)));
+
+  // Patch ~/.claude/settings.json
+  const existing = readSettings(globalSettingsPath);
+  const created = existing === null;
+  const settings: Record<string, unknown> = existing ?? {};
 
   if (!settings.hooks) settings.hooks = {};
   const hooksObj = settings.hooks as Record<string, unknown>;
-  const upsArr = hooksObj.UserPromptSubmit as unknown[] | undefined;
 
-  if (!upsArr || !hookArrayContainsMarker(upsArr, SCAFFOLD_CHECK_MARKER)) {
-    if (!upsArr) {
-      hooksObj.UserPromptSubmit = [CANONICAL_SCAFFOLD_HOOK_ENTRY];
-    } else {
-      (upsArr as unknown[]).push(CANONICAL_SCAFFOLD_HOOK_ENTRY);
-    }
-    userPromptSubmitAdded = true;
-    writeSettings(globalSettingsPath, settings);
+  // Patch-if-absent: append the entry to hooks[event] unless a handler command already contains marker
+  function addIfAbsent(event: string, marker: string, entry: Record<string, unknown>): boolean {
+    const arr = hooksObj[event] as unknown[] | undefined;
+    if (arr && hookArrayContainsMarker(arr, marker)) return false;
+    if (!arr) hooksObj[event] = [entry];
+    else arr.push(entry);
+    return true;
   }
+
+  const userPromptSubmitAdded = addIfAbsent("UserPromptSubmit", SCAFFOLD_CHECK_MARKER, CANONICAL_SCAFFOLD_HOOK_ENTRY);
+
+  let agentGuardPreToolUseAdded = false;
+  let agentGuardMarkerPreToolUseAdded = false;
+  let agentGuardUserPromptExpansionAdded = false;
+  if (agentGuardInstalled) {
+    agentGuardPreToolUseAdded = addIfAbsent("PreToolUse", AGENT_GUARD_MARKER, CANONICAL_AGENT_GUARD_ENTRY);
+    agentGuardMarkerPreToolUseAdded = addIfAbsent("PreToolUse", AGENT_MARKER_SETTER_MARKER, CANONICAL_AGENT_MARKER_SKILL_ENTRY);
+    agentGuardUserPromptExpansionAdded = addIfAbsent("UserPromptExpansion", AGENT_MARKER_SETTER_MARKER, CANONICAL_AGENT_MARKER_EXPANSION_ENTRY);
+  }
+
+  const changed =
+    created ||
+    userPromptSubmitAdded ||
+    agentGuardPreToolUseAdded ||
+    agentGuardMarkerPreToolUseAdded ||
+    agentGuardUserPromptExpansionAdded;
+  if (changed) writeSettings(globalSettingsPath, settings);
 
   process.stdout.write(
     `AGENTOS_RESULT ${JSON.stringify({
       target: "global",
       settingsPath: globalSettingsPath,
       hookCopied,
-      created: false,
+      created,
       userPromptSubmitAdded,
       alreadyPresent: !userPromptSubmitAdded,
+      agentGuardCopied,
+      agentGuardInstalled,
+      agentGuardPreToolUseAdded,
+      agentGuardMarkerPreToolUseAdded,
+      agentGuardUserPromptExpansionAdded,
     })}\n`
   );
   process.exit(0);

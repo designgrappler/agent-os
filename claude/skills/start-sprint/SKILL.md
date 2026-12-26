@@ -257,11 +257,13 @@ If the sprint has a research track that determines which files execution tracks 
 
 **Dispatch:** the `critic` agent, given (a) the orchestrator-owned top section (everything above the sentinel), (b) `docs/context/plan-doc-format.md` as the plan doc spec reference, and (c) any governing source artifacts the sprint draws from — specifically the referenced backlog items and/or design doc that the Outcome Statement and DoD were derived from. Including (c) allows Check 6 (Source Integrity & Spec Fidelity) to verify that no requirements were dropped or silently transformed when translating source material into the Outcome Statement and DoD criteria. Scope is limited to critic.md checks 1 (Constraint Alignment), 2 (Premise Check), 4 (Gap Analysis), 5 (Internal Consistency), 6 (Source Integrity & Spec Fidelity) and 7 (Proportionality & Workaround Smell). Check 3 (Assumption Audit) does not run at Pass 1. The brief must state this restriction explicitly, because critic.md otherwise runs all 7 checks.
 
-**Critic reporting standards (include in brief):** Each finding must cite the specific section or line it relies on. The Critic names the problem and the text that creates it; it does not write the fix or prescribe an implementation. Close conditions and stub scope must state outcomes, not mechanisms; a close condition that pre-commits to a specific implementation approach (e.g., "both copies exit 2", "wired via `/update-agent-os`") before research or Tim has chosen a direction is CHALLENGED.
+**Critic reporting standards (include in brief):** Each finding must cite the specific section or line it relies on. The Critic names the problem and the text that creates it; it does not write the fix or prescribe an implementation. Close conditions and stub scope must state outcomes, not mechanisms; a close condition that pre-commits to a specific implementation approach (e.g., "both copies exit 2", "wired via `/update-agent-os`") before research or Tim has chosen a direction is CHALLENGED. Pass 1 scope: a finding is valid only if the top section contradicts itself, drops or changes a backlog outcome, leaves ownership of an open question unstated, or commits to an implementation before research or Tim has chosen one. Empty stubs, missing stub detail, and questions assigned to the research track or to a stub are not valid Pass 1 findings.
 
 **Verdicts:**
 - **APPROVED** — proceed to Step 1b.
 - **BLOCKED or CHALLENGED** — correct the top section in place, then re-run Pass 1 from scratch. Step 1b does not fire while either verdict stands.
+
+**Planner correction rule (Pass 1):** When correcting the top section after a CHALLENGED or BLOCKED verdict, fix guidance only: contradictions, dropped or changed backlog outcomes, missing owners, and pre-committed mechanisms. Do not copy a mechanism, schema, storage choice, or solution implied by a Critic finding into the top section. If a finding can only be settled by choosing an implementation, leave that choice to the research track or the stub, and name that owner.
 
 **3-attempt bound:** If the third Pass 1 attempt is still not APPROVED, or a finding can only be settled by Tim (e.g. a Check 2 challenge against Tim's own Outcome Statement), surface the doc at Step 1b with the remaining findings pasted inline under `> **Critic Pass 1 findings (unresolved):**`. Without this escape hatch the pre-gate loop could cycle forever or the orchestrator could rewrite Tim's objective without him.
 
@@ -406,6 +408,8 @@ Dispatch the `critic` agent with the full contents of `docs/temp-sprint<N>-plan.
 - Duplicate file paths: the same file declared as a Key file in two or more tracks without an explicit ownership note
 - Contradictory scope assumptions: two tracks claiming authority over the same resource or making incompatible assumptions about shared state
 - Section-count mismatches between the Tracks table and the number of `## T<N>` stub sections present
+
+**Pass 2 scope:** Pass 2 reviews the filled stubs as the solution and approach. Detail, mechanism, and concreteness findings belong here, not in Pass 1. The Critic surfaces issues in filled stubs — incomplete scope, missing verification criteria, weak approaches, cross-track conflicts — which are valid Pass 2 findings regardless of whether they were in scope at Pass 1.
 
 Critic verdicts map to these outcomes:
 

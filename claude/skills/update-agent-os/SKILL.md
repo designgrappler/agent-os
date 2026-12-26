@@ -13,10 +13,10 @@ Synchronizes your local `~/.claude/skills/` and `~/.claude/agents/` installation
 | Script | Version | Required major | Owner |
 |---|---|---|---|
 | `resolve-canonical.ts` | 1.0.0 | 1 | this skill |
-| `inventory-diff.ts` | 1.0.0 | 1 | this skill |
+| `inventory-diff.ts` | 1.1.0 | 1 | this skill |
 | `apply.ts` | 1.0.0 | 1 | this skill |
 | `hash-manifest.ts` | 1.0.0 | 1 | this skill |
-| `patch-settings.ts` | 1.0.0 | 1 | this skill |
+| `patch-settings.ts` | 1.1.0 | 1 | this skill |
 | `patch-gitignore.ts` | 1.0.0 | 1 | this skill |
 | `health-check.ts` | 1.0.0 | 1 | this skill |
 
@@ -164,8 +164,8 @@ Surface release information first — display release version before the action 
 
 Status values:
 - **`New`** — present in canonical, not installed locally
-- **`Outdated`** — installed locally, differs from canonical
-- **`Current`** — installed locally, matches canonical
+- **`Outdated`** — installed locally, differs from canonical, and canonical changed since install. For skills and agents this is detected by comparing the installed file's SHA-256 with the canonical manifest's `content-hashes` map
+- **`Current`** — installed locally, matches canonical. A skill or agent the user edited locally whose canonical content has not changed since install (base-hash == canonical content hash) also counts as `Current`, so it is not flagged on every run
 - **`Local-only`** — installed locally, not in canonical manifest (kept, no action)
 
 Example table:
@@ -330,10 +330,13 @@ The script patches **only absent** canonical fields (`worktree.baseRef`, standar
   --target global \
   --home "$HOME" \
   --project-root "$PROJECT_ROOT" \
-  --hook-src "${CANONICAL_SOURCE}/claude/hooks/agent-os-scaffold-check.sh"
+  --hook-src "${CANONICAL_SOURCE}/claude/hooks/agent-os-scaffold-check.sh" \
+  --guard-src-dir "${CANONICAL_SOURCE}/claude/hooks"
 ```
 
-Where `CANONICAL_SOURCE` is the local checkout path of the canonical source (resolved from `MANIFEST_PATH`). If the hook source file cannot be located, omit `--hook-src` and let the script skip the hook copy (the `UserPromptSubmit` patch still runs).
+Where `CANONICAL_SOURCE` is the local checkout path of the canonical source (resolved from `MANIFEST_PATH`). If the hook source file cannot be located, omit `--hook-src` and let the script skip the hook copy (the `UserPromptSubmit` patch still runs). If `global-agent-write-guard.sh` or `global-agent-write-marker.sh` cannot be located under `${CANONICAL_SOURCE}/claude/hooks`, omit `--guard-src-dir`; the script then wires the guard only if both files are already installed in `~/.claude/hooks/` (it never writes a dangling command path).
+
+> Note: `global-agent-write-guard.sh` and `global-agent-write-marker.sh` (B23 global agent write guard, S98 T98.4) are global hooks like scaffold-check and are likewise intentionally **not** listed in `skills-manifest.json` `hooks[]`. The guard blocks main-thread Edit/Write to `~/.claude/agents/**` unless the marker setter has recorded a sanctioned-skill invocation (`create-agent`) in the same session; subagent calls (`agent_id` present) pass through.
 
 Parse `AGENTOS_RESULT`. On non-zero exit: show `AGENTOS_ERROR.message` and `hint`; continue (non-fatal).
 
@@ -342,11 +345,16 @@ Print status block based on result:
 Phase 8: Global scaffold-check hook
   hook installed         ~/.claude/hooks/agent-os-scaffold-check.sh   |  hook copy skipped (no --hook-src)
   UserPromptSubmit       added  |  already present (unchanged)  |  skipped — settings.json absent or invalid
+  agent write guard      installed + wired  |  already present (unchanged)  |  skipped — guard files not installed
+                         [from result.agentGuardCopied / agentGuardInstalled / agentGuardPreToolUseAdded /
+                          agentGuardMarkerPreToolUseAdded / agentGuardUserPromptExpansionAdded]
 ```
 
-The script: creates `~/.claude/hooks/` if absent, copies and chmods the hook when `--hook-src` is provided, reads `~/.claude/settings.json`, and patches `hooks.UserPromptSubmit` only when absent. It never logs secret values from the settings file.
+The script: creates `~/.claude/hooks/` if absent, copies and chmods the hook when `--hook-src` is provided, copies and chmods both agent-guard hooks when `--guard-src-dir` is provided, reads `~/.claude/settings.json`, and patches `hooks.UserPromptSubmit`, and (only when both guard files are installed) the guard's `hooks.PreToolUse` (`Edit|Write` with `if` `Edit(~/.claude/agents/**)` / `Write(~/.claude/agents/**)`, and `Skill`) and `hooks.UserPromptExpansion` (`create-agent`) entries, each only when absent. It never logs secret values from the settings file.
 
-> **Decision (T78.1b, S78):** `~/.claude/hooks/` is an authorized write target for this skill. The scaffold-check hook is the only file this skill writes there. The "Do NOT modify `~/.claude/hooks/`" constraint below carries an explicit exception for this file.
+> **Decision (T78.1b, S78):** `~/.claude/hooks/` is an authorized write target for this skill. The scaffold-check hook was the first authorized file there. The "Do NOT modify `~/.claude/hooks/`" constraint below carries an explicit exception for this file.
+>
+> **Decision (T98.4, S98 — pending Tim approval):** second exception — `global-agent-write-guard.sh` and `global-agent-write-marker.sh` are also authorized `~/.claude/hooks/` writes for this phase (enumerated write #9), with their `~/.claude/settings.json` wiring as enumerated write #11.
 
 ---
 
@@ -446,12 +454,14 @@ If `CLAUDE.md` is absent: print `No CLAUDE.md in working directory — skipping 
   5. `.claude/hooks/<name>.sh` (confirm-required per-hook)
   6. `CLAUDE.md` — reference updates only (Phase 5 and Phase 11, user-approved)
   7. `.claude/settings.json` — Phase 7 patch-if-absent of canonical fields only (`worktree.baseRef`, standard `Stop` hook); never overwrites an existing value, never touches user-owned fields.
-  8. `~/.claude/hooks/agent-os-scaffold-check.sh` — Phase 8 only; **exception to the general `~/.claude/hooks/` prohibition.** This is the single authorized global hook write. Decision recorded in T78.1b (S78).
-  9. `~/.claude/settings.json` `hooks.UserPromptSubmit` — Phase 8 patch-if-absent only; adds the scaffold-check hook entry when absent; never overwrites if present.
-  10. `~/.claude/agent-os-manifest.json` — global hash-manifest for skills, agents, and scripts; written/updated by Phase 5 after all writes complete; upsert only (never removes entries for files not touched this run); created if absent.
-  11. `.claude/agent-os-manifest.json` — project hash-manifest for hooks; written/updated by Phase 5 after all writes complete; upsert only; created if absent.
-  12. `skills-manifest.json` (project root) — `release-version` field only; written/updated by Phase 10 check-and-write (if version differs from canonical); **never created if absent** (install path owns first creation); never modifies any other field.
-- **Never overwrite user-owned `.claude/settings.json` fields** (`permissions`, allow/deny lists, `mcpServers`, custom hooks). The only permitted `.claude/settings.json` writes are Phase 7 patch-if-absent of canonical fields (`worktree.baseRef`, standard `Stop` hook) and Phase 8 patch-if-absent of `hooks.UserPromptSubmit`. Never write any path not in the enumerated list above.
+  8. `~/.claude/hooks/agent-os-scaffold-check.sh` — Phase 8 only; **exception to the general `~/.claude/hooks/` prohibition.** First of two authorized global hook writes. Decision recorded in T78.1b (S78).
+  9. `~/.claude/hooks/global-agent-write-guard.sh` and `~/.claude/hooks/global-agent-write-marker.sh` — Phase 8 only, when `--guard-src-dir` is passed; **second exception to the general `~/.claude/hooks/` prohibition** (B23 global agent write guard). Decision recorded in T98.4 (S98), pending Tim approval.
+  10. `~/.claude/settings.json` `hooks.UserPromptSubmit` — Phase 8 patch-if-absent only; adds the scaffold-check hook entry when absent; never overwrites if present.
+  11. `~/.claude/settings.json` `hooks.PreToolUse` (`Edit|Write` guard entry, `Skill` marker entry) and `hooks.UserPromptExpansion` (`create-agent` marker entry) — Phase 8 patch-if-absent only, and only when both write #9 files are installed; never overwrites or removes existing entries.
+  12. `~/.claude/agent-os-manifest.json` — global hash-manifest for skills, agents, and scripts; written/updated by Phase 5 after all writes complete; upsert only (never removes entries for files not touched this run); created if absent.
+  13. `.claude/agent-os-manifest.json` — project hash-manifest for hooks; written/updated by Phase 5 after all writes complete; upsert only; created if absent.
+  14. `skills-manifest.json` (project root) — `release-version` field only; written/updated by Phase 10 check-and-write (if version differs from canonical); **never created if absent** (install path owns first creation); never modifies any other field.
+- **Never overwrite user-owned `.claude/settings.json` fields** (`permissions`, allow/deny lists, `mcpServers`, custom hooks). The only permitted `.claude/settings.json` writes are Phase 7 patch-if-absent of canonical fields (`worktree.baseRef`, standard `Stop` hook). The only permitted `~/.claude/settings.json` writes are Phase 8 patch-if-absent of `hooks.UserPromptSubmit` and of the agent-guard `hooks.PreToolUse` / `hooks.UserPromptExpansion` entries (write #11). Never write any path not in the enumerated list above.
 - **Never delete a file the user has not explicitly approved for removal.**
 - **`CLAUDE.md` is never written by this skill** except for approved rename-reference patches (Phase 5 and Phase 11). The legacy-format `[claude.md]` row is informational only — it never triggers a write, overwrite, or modification of `CLAUDE.md`.
 - **CLAUDE.md team table reconciliation rows require explicit user approval before edit. Never auto-update the team table.**

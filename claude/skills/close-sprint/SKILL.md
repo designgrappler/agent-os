@@ -100,7 +100,7 @@ All open tracks are DROPPED with `appetite verdict (PARTIAL/ABANDONED)`. No rele
 Read `docs/context/tracks.md`. For each track belonging to the current sprint:
 
 - **Work complete, exit record not yet written (OPEN with completed work):** invoke `/track-close <track-id> "<outcome>"` to write the exit record. Do not write the exit record inline — `/track-close` is the sole mechanism for writing DONE exit records.
-- **Explicitly deferred:** record a DEFERRED note in the track's exit record manually (deferral is not a DONE close; `/track-close` only writes DONE). If only part of a track's scope was deferred (partial deferral), state which part completed and which part is deferred in the exit record `What happened:` field. Add the deferred part as a new backlog item in Step 8a reconciliation — do not mark it done. Do not use a track status named PARTIAL; the track status is DEFERRED with a specific reason stating what remains.
+- **Explicitly deferred:** record a DEFERRED note in the track's exit record manually (deferral is not a DONE close; `/track-close` only writes DONE). If only part of a track's scope was deferred (partial deferral), state which part completed and which part is deferred in the exit record `What happened:` field. Add the deferred part as a new backlog item in Step 8a-1 — do not mark it done. Do not use a track status named PARTIAL; the track status is DEFERRED with a specific reason stating what remains.
 - **Still OPEN or BLOCKED with no completed work:** surface the list as a warning and request inline confirmation:
 
   > **Warning:** The following tracks are not yet resolved: [list]. Closing the sprint now will leave them unresolved. Confirm to proceed, or cancel and resolve them first.
