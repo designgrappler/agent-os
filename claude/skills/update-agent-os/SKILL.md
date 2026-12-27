@@ -354,7 +354,7 @@ The script: creates `~/.claude/hooks/` if absent, copies and chmods the hook whe
 
 > **Decision (T78.1b, S78):** `~/.claude/hooks/` is an authorized write target for this skill. The scaffold-check hook was the first authorized file there. The "Do NOT modify `~/.claude/hooks/`" constraint below carries an explicit exception for this file.
 >
-> **Decision (T98.4, S98 — pending Tim approval):** second exception — `global-agent-write-guard.sh` and `global-agent-write-marker.sh` are also authorized `~/.claude/hooks/` writes for this phase (enumerated write #9), with their `~/.claude/settings.json` wiring as enumerated write #11.
+> **Decision (T98.4, S98 — approved 2026-12-26):** second exception — `global-agent-write-guard.sh` and `global-agent-write-marker.sh` are also authorized `~/.claude/hooks/` writes for this phase (enumerated write #9), with their `~/.claude/settings.json` wiring as enumerated write #11.
 
 ---
 
@@ -455,7 +455,7 @@ If `CLAUDE.md` is absent: print `No CLAUDE.md in working directory — skipping 
   6. `CLAUDE.md` — reference updates only (Phase 5 and Phase 11, user-approved)
   7. `.claude/settings.json` — Phase 7 patch-if-absent of canonical fields only (`worktree.baseRef`, standard `Stop` hook); never overwrites an existing value, never touches user-owned fields.
   8. `~/.claude/hooks/agent-os-scaffold-check.sh` — Phase 8 only; **exception to the general `~/.claude/hooks/` prohibition.** First of two authorized global hook writes. Decision recorded in T78.1b (S78).
-  9. `~/.claude/hooks/global-agent-write-guard.sh` and `~/.claude/hooks/global-agent-write-marker.sh` — Phase 8 only, when `--guard-src-dir` is passed; **second exception to the general `~/.claude/hooks/` prohibition** (B23 global agent write guard). Decision recorded in T98.4 (S98), pending Tim approval.
+  9. `~/.claude/hooks/global-agent-write-guard.sh` and `~/.claude/hooks/global-agent-write-marker.sh` — Phase 8 only, when `--guard-src-dir` is passed; **second exception to the general `~/.claude/hooks/` prohibition** (B23 global agent write guard). Decision recorded in T98.4 (S98), approved 2026-12-26.
   10. `~/.claude/settings.json` `hooks.UserPromptSubmit` — Phase 8 patch-if-absent only; adds the scaffold-check hook entry when absent; never overwrites if present.
   11. `~/.claude/settings.json` `hooks.PreToolUse` (`Edit|Write` guard entry, `Skill` marker entry) and `hooks.UserPromptExpansion` (`create-agent` marker entry) — Phase 8 patch-if-absent only, and only when both write #9 files are installed; never overwrites or removes existing entries.
   12. `~/.claude/agent-os-manifest.json` — global hash-manifest for skills, agents, and scripts; written/updated by Phase 5 after all writes complete; upsert only (never removes entries for files not touched this run); created if absent.
