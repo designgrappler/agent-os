@@ -295,7 +295,7 @@ Format defined in `docs/context/plan-doc-format.md`.
 
 If the orchestrator finds itself writing track content, stop and route to the appropriate domain agent instead.
 
-Before dispatching Critic Pass 1, run the pre-Critic self-check defined in `/start-sprint` Step 1a.2.5. This check lives in the skill rather than here because the orchestrator skill is not always loaded when `/start-sprint` runs.
+Before dispatching Critic Pass 1, run the pre-Critic self-check defined in `/plan-sprint` Step 1a.2.5. This check lives in the skill rather than here because the orchestrator skill is not always loaded when `/plan-sprint` runs.
 
 ## Planning artifact format enforcement
 
@@ -340,7 +340,7 @@ Read-only verdict gates (QA, Critic) carry neither rule: challenge is already th
 | Specialist | Domain expert — consulted on complex tasks, produces inline plan |
 | Task agent | Executes scoped work, writes sign-off |
 | QA | Reads sign-off, issues APPROVED or BLOCKED |
-| Sprint skills (opt-in) | `/start-sprint`, `/close-sprint`, `/track-status` — load when sprint workflow is needed |
+| Sprint skills (opt-in) | `/start-sprint`, `/plan-sprint`, `/close-sprint`, `/track-status` — load when sprint workflow is needed |
 
 ## Output and context conventions
 

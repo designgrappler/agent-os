@@ -231,7 +231,7 @@ The archive copy is not the live plan doc; §6.1 immutability is not violated. C
 
 In task mode: Read `docs/context/plan.md` and locate the `## Current Sprint: S<N>` section. Copy its full content (all headings, goals, and notes under it) to `docs/archive/plan-docs/S<N>.md` if the file does not already exist from Step 5.
 
-**Outcome mode:** Capture the `plan.md` current-sprint block content on the main thread **before** any write (required for the archive's `## Track Record` and for Step 11). The block was written by `/start-sprint` Steps 1b and 3 and carries: `**Planning mode:** outcome`, `**Gate commit:**`, `**Evidence:**`, `**Appetite:**`, and the track checklist. This capture happens at the start of the Outcome-mode close commit, before the `plan.md` reset overwrites it.
+**Outcome mode:** Capture the `plan.md` current-sprint block content on the main thread **before** any write (required for the archive's `## Track Record` and for Step 11). The block was written by `/plan-sprint` Step 1b and `/start-sprint` Step 3 and carries: `**Planning mode:** outcome`, `**Gate commit:**`, `**Evidence:**`, `**Appetite:**`, and the track checklist. This capture happens at the start of the Outcome-mode close commit, before the `plan.md` reset overwrites it.
 
 ### Step 7 — Reset context files
 

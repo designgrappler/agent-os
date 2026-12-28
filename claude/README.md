@@ -48,6 +48,8 @@ claude/
 │   │   └── SKILL.md              ← Bootstraps a full Claude Code project from scratch
 │   ├── start-sprint/
 │   │   └── SKILL.md              ← Opens a new sprint (auto-triggers on planning prompts)
+│   ├── plan-sprint/
+│   │   └── SKILL.md              ← Planning state machine: plan doc, Critic passes, research gate, Tim gates.
 │   ├── track-status/
 │   │   └── SKILL.md              ← Status report (auto-triggers on catch-up prompts)
 │   ├── minify-context/

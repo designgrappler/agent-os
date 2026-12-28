@@ -165,6 +165,7 @@ Run and track sprint-based work.
 | Skill | Description |
 |---|---|
 | `start-sprint` | Launch a sprint, set objective, create first track |
+| `plan-sprint` | Planning state machine: plan doc, Critic passes, research gate, Tim gates (invoked by `/start-sprint`) |
 | `close-sprint` | Close a sprint, archive completed work, bump version, and run `/clean-context` automatically |
 | `track-status` | Quick status summary of open sprint tracks |
 | `track-close` | Close a single track and mark it done |
